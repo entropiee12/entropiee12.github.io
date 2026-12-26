@@ -94,8 +94,8 @@ export function scene(){
       surface.update()
       surface.paint(snow)
     }
-    vx*=Math.exp(-dt*9);vy*=Math.exp(-dt*9)
-    const speed=Math.min(1,Math.hypot(vx,vy)/1250)
+    vx*=Math.exp(-dt*13);vy*=Math.exp(-dt*9)
+    const speed=Math.min(1,Math.hypot(vx,vy)/1700)
     banks.paint(ctx)
     ctx.beginPath()
     ctx.moveTo(0,h)
@@ -109,10 +109,10 @@ export function scene(){
     ctx.beginPath()
     for(let i=0;i<count;i++){
       const p=flakes[i],z=p.z
-      const ax=p.u*w-x,ay=p.v*h-y,d=Math.abs(ax)>130 || Math.abs(ay)>130?131:Math.sqrt(ax*ax+ay*ay)
-      const push=Math.max(0,1-d/(25+speed*105))*dt*(.5+z)
-      p.dx=(p.dx+(ax*(4+speed*16)+vx*3)*push)*damping
-      p.dy=(p.dy+(ay*(4+speed*16)+vy*3)*push)*damping
+      const ax=p.u*w-x,ay=p.v*h-y,d=Math.abs(ax)>52 || Math.abs(ay)>52?131:Math.sqrt(ax*ax+ay*ay)
+      const push=Math.max(0,1-d/(10+speed*42))*dt*(.5+z)
+      p.dx=(p.dx+(ax*(1+speed*6)+vx*.72)*push)*damping
+      p.dy=(p.dy+(ay*(1+speed*6)+vy*.72)*push)*damping
       const oldX=p.u*w,oldY=p.v*h
       p.u=(1+p.u+dt*(p.dx+10+z*19+Math.sin(t*.0007+i)*24)/w)%1
       p.v=(1+p.v+dt*(p.dy+16+z*76)/h)%1

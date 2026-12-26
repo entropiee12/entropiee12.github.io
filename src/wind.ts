@@ -21,19 +21,19 @@ export function wind(){
   function sweep(ax:number,ay:number,bx:number,by:number,ms:number){
     x=ax;y=ay;dx=bx-ax;dy=by-ay
     length=Math.hypot(dx,dy)
-    power=Math.min(1,length*1000/(Math.max(4,ms)*1250))
-    radius=8+power*38
+    power=Math.min(1,length*1000/(Math.max(4,ms)*1650))
+    radius=5+power*21
   }
   function lift(px:number,py:number,depth:number){
     if(depth<.05 || !length || Math.abs(px-x)>Math.abs(dx)+radius || Math.abs(py-y)>Math.abs(dy)+radius)return 0
     const t=Math.min(1,Math.max(0,((px-x)*dx+(py-y)*dy)/(length*length)))
     const distance=Math.hypot(px-x-t*dx,py-y-t*dy)
     if(distance>=radius)return 0
-    const strength=(1-distance/radius)*(.16+power*2.8)*Math.min(1,length/radius)
+    const strength=(1-distance/radius)*(.04+power*power*1.25)*Math.min(1,length/radius)
     const removed=depth*Math.min(1,strength)
-    const count=Math.min(6,Math.floor(removed*(.5+power)+Math.random()))
+    const count=Math.min(6,Math.floor(removed*(.34+power*.6)+Math.random()))
     for(let i=0;i<count && dust.length<185;i++){
-      const speed=35+power*270
+      const speed=22+power*138
       dust.push({x:px,y:py+Math.random()*removed,
         vx:speed*(dx/length*.76+Math.random()-.5),
         vy:speed*(dy/length*.38-.35-Math.random()*.8),
