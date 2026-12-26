@@ -57,12 +57,24 @@ nav [data-toggle]{position:relative}
  #icons{bottom:calc(50px + env(safe-area-inset-bottom))}
  aside:not([hidden]){left:3px;right:auto;bottom:calc(48px + env(safe-area-inset-bottom));top:auto}
 }
-.paper{height:calc(100% - 29px);display:grid;grid-template-rows:auto 1fr auto;background:#e1d8c7;color:#31291f;border:4px ridge #e0d6c3;font:13px Arial,sans-serif;pointer-events:auto}
+.paper{height:calc(100% - 29px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#e1d8c7;color:#31291f;border:4px ridge #e0d6c3;font:13px Arial,sans-serif;pointer-events:auto}
 .paper .tools,.noteStatus{display:flex;align-items:center}
 .paper .tools>*{padding:7px 9px}
 .paper .tools>*:hover{background:#ffcf52}
-.paper #downloadNote{margin-left:auto}
-.paper textarea{display:block;resize:none;width:100%;min-height:0;border:1px inset #c5b8a4;padding:9px 12px;color:#362b1e;caret-color:#8e471c;background:repeating-linear-gradient(#fff8d9 0 21px,#dfdbc6 21px 22px) 0 9px local;font:14px/22px monospace;outline-offset:-2px}
+#documents{flex:1;min-width:0;background:#f8efd9;color:inherit;font:inherit;border:1px inset #bcb19a;padding:3px;margin:2px}
+.editor{min-height:0;display:flex;flex-direction:column}
+.editor textarea{flex:1;background-size:100% 22px}
+#searchNote:not([hidden]){display:flex;gap:6px;align-items:center;padding:3px}
+#searchNote input{flex:1;min-width:0}
+#searchNote button,.noteStatus button{padding:2px 5px}
+.noteStatus a:hover,.noteStatus button:hover,#searchNote button:hover{background:#ffcf52}
+.paper{container-type:inline-size}
+@container (max-width:365px){
+ .paper .tools button{padding:7px 5px}
+ .paper .noteStatus{font-size:11px;padding-left:3px;padding-right:17px}
+}
+@container (max-width:315px){.noteStatus a{display:none}}
+.paper textarea{display:block;resize:none;width:100%;min-height:0;border:1px inset #c5b8a4;padding:9px 12px;color:#362b1e;caret-color:#8e471c;background:repeating-linear-gradient(#fff8d9 0 21px,#dfdbc6 21px 22px) 0 9px scroll;font:14px/22px monospace;outline-offset:-2px}
 .noteStatus{justify-content:space-between;padding:4px 24px 4px 8px;font-size:12px}
 .shade .paper,.stacked section:not(.focused)>.paper{display:none}
 .stacked section header,.stacked #music header{margin-left:var(--tab-left)}

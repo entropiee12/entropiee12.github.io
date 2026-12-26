@@ -1,3 +1,4 @@
+import { bootSound } from './boot'
 import './style.css'
 import './dock.css'
 import { notepad,noteIcon } from './notepad'
@@ -60,8 +61,9 @@ document.querySelector('#app')!.innerHTML = `
 <button aria-label="Notepad" data-toggle="notes">${noteIcon}<span>Notepad</span></button>
 <a aria-label="GitHub" href="${github}" target="_blank" rel="noreferrer">${icon('<path d="M9 21v-3c-4 1-4-2-6-2m12 5v-4c0-1-.3-1.4-1-2 4-.4 7-2 7-7 0-1-.5-2-1.5-3 .4-1 .4-2 0-3-2 0-3 1-4 1.6a14 14 0 0 0-7 0C7.5 3 6 2 4.5 2c-.4 1-.4 2 0 3C3.5 6 3 7 3 8c0 5 3 6.6 7 7-.7.6-1 1-1 2v4"/>')}<span>GitHub ↗</span></a>
 <button id="weather" aria-label="Toggle snow">${snow}</button></nav>
-<aside hidden><button data-toggle="about">Terminal</button><button data-toggle="music">Music player</button><button data-toggle="notes">Notepad</button><button id="reset">Arrange windows</button><button id="clear">Show wallpaper</button></aside>`
+<aside hidden><button data-toggle="about">Terminal</button><button data-toggle="music">Music player</button><button data-toggle="notes">Notepad</button><button id="chime">Boot sound</button><button id="reset">Arrange windows</button><button id="clear">Show wallpaper</button></aside>`
 notepad()
+bootSound()
 player()
 desktop()
 shell()

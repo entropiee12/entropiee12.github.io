@@ -19,7 +19,7 @@ function stack(enabled:boolean){
     bar.setAttribute('aria-label',enabled?label+' tab':'Move '+label+' with arrow keys')
     bar.querySelector('.zoom')!.setAttribute('aria-label',(enabled?'Restore ':'Zoom ')+label)
     win.style.setProperty('--tab-left',Math.max(0,open.indexOf(win))*width+'px')
-    if(win.id==='notes')bar.querySelector('span')!.textContent=enabled?'Notes':'zov.txt — Notepad'
+    if(win.id==='notes')bar.querySelector('span')!.textContent=enabled?'Notes':win.dataset.file+' — Notepad'
     win.classList.toggle('stack',enabled)
   }
   if(atPrompt)shell.scrollTop=shell.scrollHeight
@@ -61,7 +61,7 @@ function syncDock(){
     tile.title=labelOf(win)+(desk===undefined?'':' · '+names[desk])+(state==='mini'?' · Minimized':'')
     if(state==='mini'){
       const icon=document.createElement('button')
-      icon.append(tile.querySelector('svg')!.cloneNode(true),win.id==='notes'?'zov.txt':labelOf(win))
+      icon.append(tile.querySelector('svg')!.cloneNode(true),win.dataset.file??labelOf(win))
       icon.setAttribute('aria-label','Restore '+labelOf(win)+' window')
       icon.onclick=()=>show(win.id)
       icons.append(icon)
@@ -173,15 +173,20 @@ export function desktop(){
   }
   function layout(){
     const w=main.clientWidth,h=main.clientHeight
-    const narrow=innerWidth<770, size=Math.min(315,w*.24,h*.48)
-    const phone=Math.min(260,(h-265)/1.6)
-    const termHeight=narrow?clamp(h*.31,187,245):clamp(h*.41,254,345)
-    const width=narrow?Math.min(w-26,452):Math.min(w*.47,518)
-    const pod=narrow?Math.max(196,phone):Math.max(215,size)
-    const y=narrow?Math.max(8,(h-termHeight-pod*1.6-48)/2):(h-termHeight)*.57
-    place(frames[0],narrow?(w-width)/2:w*.08,y,width,termHeight)
-    place(frames[1],narrow?(w-pod)/2:w*.75-pod/2,narrow?y+termHeight+15:(h-pod*1.6-29)*.46,pod,0)
-    place(frames[2],narrow?10:w*.27,narrow?24:h*.13,Math.min(w-20,442),Math.min(h-40,378))
+    // Leave room for snow between the note and the terminal.
+    const gap=clamp(h*.048,14,36)
+    const bottom=h-clamp(h*.026,8,24)
+    const termHeight=clamp(h*.43,Math.min(248,h*.49),324)
+    const termY=bottom-termHeight
+    const noteY=clamp(h*.012,8,18)
+    const pod=clamp(Math.min(w*.24,h*.40),196,300)
+    const podX=Math.min(w-pod-12,w*.755-pod/2)
+    const noteWidth=Math.min(w*.49,442)
+    const narrow=w<700
+    place(frames[0],w*.024,termY,Math.min(w*.56,518),termHeight)
+    place(frames[1],narrow?(w-pod)/2:podX,(h-pod*1.6-29)*.53,pod,0)
+    place(frames[2],narrow?10:Math.max(8,Math.min(w*.225,podX-noteWidth-28)),noteY,
+      narrow?w-20:noteWidth,narrow?Math.min(h-40,378):Math.min(378,termY-gap-noteY))
     if(stacked())stack(true)
   }
   for(const win of frames){
@@ -272,9 +277,18 @@ export function desktop(){
   }
   layout()
   workspaces()
-  owner.set($('#notes'),space)
-  minimized.add($('#notes'))
-  show('music');show('about')
+  function arrange(){
+    zoomed.clear()
+    owner.clear()
+    minimized.clear()
+    if(main.clientWidth<700 || main.clientHeight<400)zoomed.add(space)
+    for(const win of frames){
+      owner.set(win,space)
+      win.classList.remove('shade')
+    }
+    refresh(frames[2])
+  }
+  arrange()
   addEventListener('resize',layout)
   document.addEventListener('click',e=>{
     const el=e.target as Element
@@ -287,7 +301,7 @@ export function desktop(){
     $('#home').setAttribute('aria-expanded',String(!$('aside').hidden))
   })
   $('#clear').onclick=()=>frames.filter(w=>!w.hidden).forEach(minimize)
-  $('#reset').onclick=()=>{zoomed.clear();owner.clear();layout();show('notes');show('music');show('about')}
+  $('#reset').onclick=()=>{layout();arrange()}
   windowMenus()
   const clock=$<HTMLTimeElement>('time')
   let timer=0
@@ -392,6 +406,7 @@ function windowMenus(){
   window.addEventListener('blur',()=>dismiss())
   window.addEventListener('resize',()=>dismiss())
   document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !$('#searchNote').hidden && $('#notes').classList.contains('focused')){ $('#endSearch').click();return }
     if(!menu.hidden){
       if(e.key==='Escape'){e.preventDefault();dismiss(true);return}
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){
