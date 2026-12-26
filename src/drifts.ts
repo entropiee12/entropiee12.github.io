@@ -1,12 +1,13 @@
 // Endpoints in the original 1672 x 940 tower image, ordered left to right.
 const edges=[
-  [0,315,87,224],[87,224,480,30],[480,30,645,302],[645,302,691,341],
-  [23,307,123,260],[127,258,228,208],[231,207,331,161],[337,158,466,94],
-  [0,404,118,349],[121,348,231,301],[236,298,345,250],[350,248,448,206],
-  [0,511,91,475],[98,472,221,421],[230,418,350,371],[356,368,448,330],
-  [6,636,120,597],[124,595,224,559],[229,558,328,522],[334,521,441,482],
-  [0,802,117,765],[127,761,208,735],[215,731,320,696],[328,694,431,657],
-  [135,932,307,883],[317,881,418,855],[1366,873,1570,811]
+  [1,342,94,215],[94,215,183,171],[184,172,377,84],[378,82,478,35],
+  [355,152,459,110],[335,209,451,166],[322,246,444,196],
+  [298,325,433,277],[279,390,423,335],[246,489,405,434],
+  [220,588,396,533],[199,660,386,606],[175,786,375,737],[140,929,359,880],
+  [99,316,174,285],[72,362,146,334],[42,414,122,381],[0,515,68,488],
+  [510,366,528,362],[509,428,527,422],[506,495,525,490],
+  [504,571,527,566],[501,671,526,665],[502,770,527,765],[528,766,601,841],
+  [1365,866,1453,846],[1454,833,1503,821]
 ]
 export function inverseDepth(u:number,v:number){
   const corner=.287-.044*v
@@ -20,17 +21,17 @@ export function drifts(){
   const banks=edges.map(([x,y,end,bottom],k)=>{
     const n=Math.ceil((end-x)/3)
     const points=Array.from({length:n+1},(_,i)=>{
-      const u=(x+(end-x)*i/n)/1672,v=(y+(bottom-y)*i/n)/940
+      const u=(x+(end-x)*i/n)/1672,v=(y+(bottom-y)*i/n)/941
       return {u,v,depth:inverseDepth(u,v),x:0,y:0,height:(k<4?2.6:1.5)*(.45+Math.random()*.7)}
     })
-    return {points,n,cap:k<4?14:8}
+    return {points,n,cap:k<4?12:7}
   })
   let scale=1
   function project(el:HTMLElement,x:number,y:number){
     const rect=el.getBoundingClientRect()
     const w=el.clientWidth,h=el.clientHeight
     const s=Math.max(w/16,h/9)
-    scale=s*9/940
+    scale=s*9/941
     const left=rect.left-(s*16-w)*(innerWidth<=800?.23:.32)
     const top=rect.top-(s*9-h)*.06
     for(const {points} of banks)for(const p of points){
@@ -56,13 +57,13 @@ export function drifts(){
     return false
   }
   function paint(ctx:CanvasRenderingContext2D){
-    ctx.globalAlpha=.94
+    ctx.globalAlpha=.88
     for(const {points} of banks){
       ctx.beginPath()
       for(const p of points)ctx.lineTo(p.x,p.y-p.height*scale)
       for(let i=points.length-1;i>=0;i--)ctx.lineTo(points[i].x,points[i].y+1.2*scale)
       ctx.closePath()
-      ctx.fillStyle='#f8e7cf'
+      ctx.fillStyle='#f5dfc7'
       ctx.fill()
       ctx.beginPath()
       for(const p of points)ctx.lineTo(p.x,p.y+scale)
