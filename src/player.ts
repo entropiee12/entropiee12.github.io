@@ -85,7 +85,7 @@ export function player(){
     buffering()
     audio.play().catch(e=>{
       if(e.name==='AbortError')return
-      if(e.name==='NotAllowedError')show('Tap to play')
+      if(e.name==='NotAllowedError'){clearTimeout(watchdog);show('Tap to play')}
       else void download()
     })
   }
@@ -174,5 +174,20 @@ export function player(){
   }
   wheel.addEventListener('click',e=>{if(moved && e.detail)e.stopPropagation()},true)
   wheel.onwheel=e=>{e.preventDefault();rotate(Math.sign(e.deltaY))}
-  load(0,false)
+  // Some browsers require a trusted gesture before playing audible media.
+  // Give explicit player controls first say so Play doesn't immediately pause.
+  const unlock=new AbortController()
+  function firstGesture(event:Event){
+    if(!event.isTrusted)return
+    if(event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+      ['Shift','Alt','Control','Meta','Tab'].includes(event.key)))return
+    unlock.abort()
+    if((event.target as Element).closest('#play,#select,#list,#music .close'))return
+    if(audio.paused && !request && !audio.error)startPlayback()
+  }
+  for(const type of ['click','keydown']){
+    document.addEventListener(type,firstGesture,{capture:true,signal:unlock.signal})
+  }
+  audio.addEventListener('playing',()=>unlock.abort(),{once:true})
+  load(0,true)
 }
