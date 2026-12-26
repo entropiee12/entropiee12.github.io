@@ -69,6 +69,12 @@ export function wind(){
     }
     return removed
   }
+  function spill(x:number,y:number,mass:number,vx:number){
+    if(x<0 || x>=innerWidth || y>=innerHeight)return true
+    if(dust.length>=130)return false
+    dust.push({x,y,originX:x,originY:y,vx,vy:0,mass,r:Math.min(3.6,.8+Math.sqrt(mass))})
+    return true
+  }
   function paint(dt:number,enabled:boolean,land?:(x:number,y:number,nx:number,ny:number,mass:number,skipLedges:boolean)=>boolean){
     if(!dust.length)return
     ctx.clearRect(0,0,innerWidth,innerHeight)
@@ -77,13 +83,17 @@ export function wind(){
     for(let i=dust.length-1;i>=0;i--){
       const p=dust[i]
       const ox=p.x,oy=p.y
-      p.x+=p.vx*dt;p.y+=p.vy*dt
+      // Integrate constant gravity and linear air resistance in screen space.
+      const terminal=520/2.2
+      const drag=Math.exp(-2.2*dt)
+      p.x+=p.vx*dt
+      p.y+=terminal*dt+(p.vy-terminal)*(1-drag)/2.2
+      p.vy=terminal+(p.vy-terminal)*drag
       if(p.x<0 || p.x>=innerWidth){
         p.x=Math.min(innerWidth-1,Math.max(0,p.x))
         p.vx*=-.45
       }
       p.vx*=Math.exp(-2.4*dt)
-      p.vy+=dt*(520-p.vy*2.2)
       // Let a vertical flick drop past its starting ledge. The ground still
       // catches it, and a sideways stroke can settle farther along the ledge.
       const skipLedges=Math.abs(p.x-p.originX)<22 && p.y<p.originY+18
@@ -96,6 +106,7 @@ export function wind(){
       ctx.fill()
     }
   }
-  return {sweep,lift,paint,get rightward(){return dx>0}}
+  return {sweep,lift,spill,paint,get rightward(){return dx>0}}
 }
 export type Lift=ReturnType<typeof wind>['lift']
+export type Spill=ReturnType<typeof wind>['spill']

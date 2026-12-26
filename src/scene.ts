@@ -1,3 +1,4 @@
+import { relax } from './gravity'
 import { snowline } from './snowline'
 import { $ } from './dom'
 
@@ -93,7 +94,7 @@ export function scene(){
       if(floor[k]<floor[low])low=k
     }
     ground=undefined
-    floor[low]+=mass
+    floor[low]=Math.min(32,floor[low]+mass)
     return true
   }
   function frame(t:number){
@@ -120,11 +121,14 @@ export function scene(){
     if(!snow)return
     const w=innerWidth,h=innerHeight
     ctx.clearRect(0,0,w,h)
-    breeze.paint(dt,snow,settle)
+    banks.gravity(dt,breeze.spill)
+    if(relax(floor,dt))ground=undefined
     for(const surface of surfaces){
       surface.update()
+      surface.gravity(dt,breeze.spill)
       surface.paint(snow)
     }
+    breeze.paint(dt,snow,settle)
     vx*=Math.exp(-dt*13);vy*=Math.exp(-dt*9)
     const speed=Math.min(1,Math.hypot(vx,vy)/1700)
     banks.paint(ctx)

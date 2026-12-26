@@ -1,5 +1,6 @@
 import { snowline } from './snowline'
-import type { Lift } from './wind'
+import { relax, overflow } from './gravity'
+import type { Lift, Spill } from './wind'
 
 // Each window owns its own snow layer, so the desktop's stacking order,
 // dragging, minimizing and resizing also apply to the snow.
@@ -50,6 +51,7 @@ export function windowSnow(win:HTMLElement){
       const i=Math.floor((px-x-start)/(end-start)*heights.length)
       const top=y+base-heights[i]
       if(py>top || ny<top)continue
+      if(heights[i]>=16)continue
       if(settling){
         if(heights[i]+size>16)continue
         heights[i]+=size
@@ -57,7 +59,7 @@ export function windowSnow(win:HTMLElement){
         return true
       }
       for(let j=Math.max(0,i-4);j<=Math.min(heights.length-1,i+4);j++){
-        heights[j]+=size*(1-Math.abs(i-j)/5)*Math.max(0,1-heights[j]/13)
+        heights[j]+=size*(1-Math.abs(i-j)/5)*Math.max(.22,1-heights[j]/16)
       }
       dirty=true
       return true
@@ -80,6 +82,15 @@ export function windowSnow(win:HTMLElement){
       }
     }
   }
+  function gravity(dt:number,spill:Spill){
+    if(win.hidden)return
+    for(const {start,end,base,heights} of strips){
+      if(!heights.length)continue
+      if(relax(heights,dt))dirty=true
+      const step=(end-start)/Math.max(1,heights.length-1)
+      if(overflow(heights,13,x+start,y+base,step,0,1,spill))dirty=true
+    }
+  }
   function paint(enabled:boolean){
     if(layer.hidden===enabled)layer.hidden=!enabled
     if(!enabled || win.hidden || !dirty)return
@@ -97,5 +108,5 @@ export function windowSnow(win:HTMLElement){
       ctx.fill(outline)
     }
   }
-  return {update,land,brush,paint}
+  return {gravity,update,land,brush,paint}
 }
