@@ -3,9 +3,8 @@ import { tracks } from './tracks'
 import { $ } from './dom'
 
 export function player(){
-  const audio=new Audio()
-  document.body.append(audio)
-  audio.preload='metadata'
+  // Keep the stream the HTML parser started before the desktop mounted.
+  const audio=$<HTMLAudioElement>('#album')
   const list=$('#list'), seek=$<HTMLInputElement>('#seek')
   let index=0, selected=0, headingTimer=0
   const wrap=(n:number)=>(n+tracks.length)%tracks.length
@@ -89,7 +88,9 @@ export function player(){
     buffering()
     audio.play().catch(e=>{
       if(e.name==='AbortError')return
-      if(e.name==='NotAllowedError'){clearTimeout(watchdog);show('Tap to play')}
+      if(e.name==='NotAllowedError'){
+        if(audio.paused){clearTimeout(watchdog);show('Tap to play')}
+      }
       else void download()
     })
   }
@@ -101,21 +102,27 @@ export function player(){
     }else if(audio.error || status==='Tap to retry')load(index,true)
     else startPlayback()
   }
-  function load(n:number,start:boolean){
+  function load(n:number,start:boolean,initial=false){
     cancel()
     if(local)URL.revokeObjectURL(local)
     local=''
     status='Now Playing'
     index=wrap(n)
     const track=tracks[index]
-    audio.src=track.url
+    if(!initial || audio.getAttribute('src')!==track.url){
+      audio.autoplay=false
+      audio.src=track.url
+    }
     $('#track').textContent=track.title
     $('#track').title=track.title
     $('#count').textContent=(index+1)+' of '+tracks.length
     $('#duration').textContent=time(track.duration)
     menu(false)
     update()
-    if(start) startPlayback()
+    if(start){
+      if(initial && !audio.paused && audio.readyState>=HTMLMediaElement.HAVE_FUTURE_DATA)started()
+      else startPlayback()
+    }
   }
   tracks.forEach((t,i)=>{
     const row=document.createElement('button')
@@ -127,10 +134,13 @@ export function player(){
   seek.oninput=()=>{audio.currentTime=seek.valueAsNumber;update()}
   audio.ontimeupdate=audio.onloadedmetadata=audio.onplay=update
   audio.onwaiting=()=>{if(!audio.paused)buffering()}
-  audio.onplaying=()=>{
+  function started(){
+    audio.autoplay=false
+    unlock.abort()
     cancel()
     show('Now Playing')
   }
+  audio.onplaying=started
   audio.onpause=()=>{if(audio.paused && !request && !audio.error && !audio.ended){
     clearTimeout(watchdog)
     show('Paused')
@@ -192,13 +202,26 @@ export function player(){
     if(!event.isTrusted)return
     if(event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
       ['Shift','Alt','Control','Meta','Tab'].includes(event.key)))return
-    unlock.abort()
-    if((event.target as Element).closest('#play,#select,#listen,#browser,#list,#music .close'))return
+    if(event instanceof PointerEvent){
+      // Mouse activation happens on press, touch and pen on release.
+      if(event.button!==0 || !event.isPrimary)return
+      if(event.type==='pointerdown' && event.pointerType!=='mouse')return
+      if(event.type==='pointerup' && event.pointerType==='mouse')return
+    }
+    const target=event.target
+    if(target instanceof Element){
+      if(target.closest('#music .close')){
+        unlock.abort()
+        audio.autoplay=false
+        return
+      }
+      if(target.closest('#play,#select,#listen,#browser button,#list button'))return
+    }
     if(audio.paused && !request && !audio.error)startPlayback()
   }
-  for(const type of ['click','keydown']){
+  // Stay armed until playback actually starts, even if a gesture was rejected.
+  for(const type of ['pointerdown','pointerup','click','keydown']){
     document.addEventListener(type,firstGesture,{capture:true,signal:unlock.signal})
   }
-  audio.addEventListener('playing',()=>unlock.abort(),{once:true})
-  load(0,true)
+  load(0,true,true)
 }
