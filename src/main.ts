@@ -1,91 +1,79 @@
-import './style.css';
+import './style.css'
+import { scene } from './scene'
+import { player } from './player'
 
-const app = document.querySelector<HTMLDivElement>('#app');
-
-if (!app) {
-  throw new Error('App root #app was not found.');
+import { $ } from './dom'
+const icon = (paths: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`
+const cat = `<svg viewBox="0 0 32 28" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
+<path d="M3 3h3v2h3v2h3v2h8V7h3V5h3V3h3v10h2v10h-3v2h-4v1H8v-1H4v-2H1V13h2z"/>
+<path fill="#261d17" d="M5 7h2v2h2v2H5zm22 0h-2v2h-2v2h4zM8 15h3v4H8zm13 0h3v4h-3zm-7 3h4v2h-1v1h3v1h-4v-1h-1v1h-3v-1h3v-1h-1z"/></svg>`
+const snow = icon('<path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M3 11l4-2-1-4m12 14-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2"/>')
+const terminal = icon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/>')
+const music = icon('<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>')
+const github = 'https://github.com/entropiee12'
+const album = 'https://music.youtube.com/browse/MPREb_PJmZSyRDlhg'
+document.querySelector('#app')!.innerHTML = `
+<div id="world"></div><canvas id="flakes" aria-hidden="true"></canvas>
+<main>
+<section id="about" aria-label="About Everett">
+<header><span>${terminal} foggy@home: ~</span><button aria-label="Minimize terminal" data-toggle="about">−</button><button aria-label="Close terminal" data-toggle="about">×</button></header>
+<div class="shell">
+<div><b>foggy@home</b> <i>~</i> $ whoami</div>
+<div class="profile"><div class="portrait">${cat}</div><div><h1>Everett Kamulda</h1><span>Developer &amp; designer</span><br><span>Portland, OR</span></div></div>
+<div id="history" aria-live="polite"></div>
+<form><label for="command"><b>foggy@home</b> <i>~</i> $</label><input id="command" autocomplete="off" spellcheck="false" aria-label="Terminal command" placeholder="type help" autocapitalize="off"></form>
+</div></section>
+<section id="music" aria-label="Music player">
+<div class="pod">
+<div class="glass"><div class="lcd">
+<div class="strip"><span id="state">Ⅱ</span><strong id="heading">Now Playing</strong><span class="battery"></span></div>
+<div id="now"><div class="record"><img src="${new URL('./cover.jpg',import.meta.url)}" alt="Flatsound album cover" draggable="false"><div><small id="count"></small><strong id="track"></strong><span>Flatsound</span></div></div>
+<input type="range" aria-label="Seek preview" id="seek" min="0" max="30" value="0" step=".1">
+<div class="times"><span id="elapsed">0:00</span><a id="preview" target="_blank" rel="noreferrer">iTunes preview ↗</a><span id="left">−0:30</span></div></div>
+<div id="list" hidden></div></div></div>
+<div class="wheel">
+<button id="menu" aria-label="Track menu">MENU</button>
+<button id="prev" aria-label="Previous track">▮◀◀</button>
+<button id="next" aria-label="Next track">▶▶▮</button>
+<button id="play" aria-label="Play or pause">▶ Ⅱ</button>
+<button id="select" aria-label="Select track or play"></button>
+</div></div>
+<a class="album" target="_blank" rel="noreferrer" href="${album}">${music} Full album on YouTube Music ↗</a>
+</section>
+</main>
+<nav aria-label="Desktop"><button id="home" aria-label="Desktop menu" aria-expanded="false">${cat} foggy</button>
+<button aria-label="Toggle about" data-toggle="about">${terminal}<span>About</span></button>
+<button aria-label="Toggle music" data-toggle="music">${music}<span>Music</span></button>
+<a aria-label="GitHub" href="${github}" target="_blank" rel="noreferrer">${icon('<path d="M9 21v-3c-4 1-4-2-6-2m12 5v-4c0-1-.3-1.4-1-2 4-.4 7-2 7-7 0-1-.5-2-1.5-3 .4-1 .4-2 0-3-2 0-3 1-4 1.6a14 14 0 0 0-7 0C7.5 3 6 2 4.5 2c-.4 1-.4 2 0 3C3.5 6 3 7 3 8c0 5 3 6.6 7 7-.7.6-1 1-1 2v4"/>')}<span>GitHub ↗</span></a>
+<button id="weather" aria-label="Toggle snow">${snow}</button><time></time></nav>
+<aside hidden><button data-toggle="about">About me</button><button data-toggle="music">Music player</button><button id="clear">Show wallpaper</button></aside>`
+const windows = ['about','music']
+function show(id:string,open:boolean){
+  $('#'+id).hidden=!open
+  document.querySelectorAll('[data-toggle="'+id+'"]').forEach(b=>b.setAttribute('aria-pressed',String(open)))
 }
-
-app.innerHTML = `
-  <div class="page-shell" id="top">
-    <header class="topbar">
-      <a class="wordmark" href="#top" aria-label="Everett Kamulda home">EK<span>®</span></a>
-      <nav aria-label="Main navigation">
-        <a href="#visuals">Visuals</a>
-        <a href="#listening">Listening</a>
-        <a href="#about">About</a>
-      </nav>
-      <span class="top-note"><span class="status-dot"></span> STILL FIGURING IT OUT</span>
-    </header>
-
-    <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot"></span> PORTLAND, OR · MAKING THINGS</p>
-          <h1 id="hero-title">Curious by<br />default<span class="period">.</span></h1>
-          <p class="intro">A personal space for software, visual ideas, and whatever I’m listening to on repeat.</p>
-          <a class="text-link" href="#visuals">Take a look <span>↓</span></a>
-        </div>
-        <div class="landscape" role="img" aria-label="A dreamlike green hillside beneath a deep blue sky, with a dimensional silver star above a winding river">
-          <div class="scene-windowbar"><span class="window-controls"><i></i><i></i><i></i></span><span>bliss.scene — render preview</span><span>▱</span></div>
-          <div class="scene-label scene-label-top">FIG. 01 &nbsp; / &nbsp; A PLACE IN MY HEAD</div>
-          <div class="sun-haze"></div>
-          <div class="cloud cloud-a"></div><div class="cloud cloud-b"></div>
-          <div class="hill hill-back"></div><div class="hill hill-middle"></div><div class="hill hill-front"></div>
-          <svg class="river" viewBox="0 0 800 520" preserveAspectRatio="none" aria-hidden="true">
-            <defs><linearGradient id="river-fill" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#b7e1e9"/><stop offset=".22" stop-color="#4e9ebc"/><stop offset="1" stop-color="#145477"/></linearGradient></defs>
-            <path d="M492 262 C465 282 455 303 423 318 C381 338 355 337 321 365 C287 394 291 419 255 443 C218 469 167 468 131 520 L352 520 C351 487 392 469 424 448 C462 422 457 396 485 373 C516 346 551 346 581 323 C609 302 619 281 637 262Z" fill="url(#river-fill)"/>
-            <path d="M493 269 C465 291 455 312 422 329 C384 348 361 352 329 378" fill="none" stroke="#e4fbff" stroke-opacity=".62" stroke-width="3"/>
-          </svg>
-          <div class="star-orbit"><div class="star-shadow"></div><div class="star-3d" aria-hidden="true"><svg viewBox="0 0 120 120" role="presentation"><defs><linearGradient id="star-face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef4"/><stop offset=".42" stop-color="#e5e8df"/><stop offset=".72" stop-color="#b8c2c3"/><stop offset="1" stop-color="#f9f9ed"/></linearGradient></defs><polygon class="star-side star-side-1" points="60,7 73,42 110,43 81,66 91,103 60,82 29,103 39,66 10,43 47,42"/><polygon class="star-side star-side-2" points="60,7 73,42 110,43 81,66 91,103 60,82 29,103 39,66 10,43 47,42"/><polygon class="star-face" points="60,7 73,42 110,43 81,66 91,103 60,82 29,103 39,66 10,43 47,42"/></svg></div></div>
-          <div class="scene-grid"></div>
-          <div class="scene-label scene-label-bottom"><span>KEEP LOOKING UP</span><span>45°31'12.0"N</span></div>
-          <span class="scene-index">01 — 01</span>
-        </div>
-        <div class="hero-foot"><span>INDEPENDENT BUILDER &amp; DESIGNER</span><span>SCROLL TO WANDER&nbsp; ↓</span></div>
-      </section>
-
-      <section class="visual-section section-wrap" id="visuals">
-        <div class="visual-header"><div><p class="eyebrow">01 / VISUAL NOTES</p><h2>Made to<br /><em>be seen.</em></h2></div><p>Interface sketches, visual experiments, and little details that probably got more attention than they needed. (They did.)</p></div>
-        <div class="visual-grid">
-          <article class="visual-card visual-card-large"><div class="art-poster"><div class="poster-type">SIGNAL<br />IN THE<br />STATIC</div><div class="poster-orb"></div><span class="poster-caption">FORM STUDY · 001</span><span class="poster-coordinate">E / 26</span></div><div class="visual-caption"><span>01 — SIGNAL STUDY</span><span>TYPE / 3D / COLOR</span></div></article>
-          <article class="visual-card visual-card-small"><div class="art-window"><div class="window-top"><span></span><span></span><span></span><i>untitled.window</i></div><div class="window-content"><div class="window-sun"></div><div class="window-hill"></div><div class="window-star">✦</div><p>made of<br />somewhere else</p></div><span class="window-index">02</span></div><div class="visual-caption"><span>02 — SOMEWHERE ELSE</span><span>UI / PLAY</span></div></article>
-        </div>
-      </section>
-
-      <section class="listening section-wrap" id="listening">
-        <div class="listening-copy"><p class="eyebrow">02 / ON REPEAT LATELY</p><h2>Soundtrack<br />for the <em>in-between.</em></h2><p>A small window into what’s been in rotation. Swap this out whenever the current obsession changes, as it inevitably will.</p></div>
-        <a class="album-card" href="https://music.youtube.com/browse/MPREb_PJmZSyRDlhg" target="_blank" rel="noreferrer" aria-label="Open the featured album on YouTube Music">
-          <div class="album-art"><div class="album-art-glow"></div><span class="album-art-mark">✳</span><span class="album-art-note">SIDE A<br />NOW PLAYING</span></div>
-          <div class="album-info"><span class="album-kicker">CURRENT ALBUM</span><strong>In rotation</strong><span>Open in YouTube Music <b>↗</b></span></div>
-          <span class="album-play" aria-hidden="true">↗</span>
-        </a>
-      </section>
-
-      <section class="about section-wrap" id="about"><p class="eyebrow">03 / A LITTLE ABOUT ME</p><div><h2>Still making<br /><em>room for ideas.</em></h2><p>I’m Everett. I’m interested in how software works, how interfaces feel, and how a good visual or a good song can stick with you.</p></div></section>
-    </main>
-    <footer class="footer"><a class="wordmark" href="#top">EK<span>®</span></a><span>MADE SLOWLY, IN PORTLAND · © 2026</span><a href="#top">BACK TO TOP ↑</a></footer>
-  </div>
-`;
-
-const revealTargets = app.querySelectorAll<HTMLElement>(
-  '.visual-card, .visual-header, .listening-copy, .album-card, .about',
-);
-
-if ('IntersectionObserver' in window) {
-  const observer = new IntersectionObserver((entries, currentObserver) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible');
-        currentObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.14, rootMargin: '0px 0px -32px 0px' });
-
-  revealTargets.forEach((element) => {
-    element.classList.add('reveal');
-    observer.observe(element);
-  });
-} else {
-  revealTargets.forEach((element) => element.classList.add('is-visible'));
+windows.forEach(id=>show(id,true))
+document.addEventListener('click',e=>{
+  const target=e.target as Element
+  const id=target.closest<HTMLElement>('[data-toggle]')?.dataset.toggle
+  if(id) show(id,$('#'+id).hidden)
+  $('aside').hidden=!(target.closest('#home') && $('aside').hidden)
+  $('#home').setAttribute('aria-expanded',String(!$('aside').hidden))
+})
+$('#clear').onclick=()=>windows.forEach(id=>show(id,false))
+const clock=()=> $('time').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+clock()
+setInterval(clock,10000)
+$('form').onsubmit=e=>{
+  e.preventDefault()
+  const input=$<HTMLInputElement>('#command')
+  const cmd=input.value.trim().toLowerCase()
+  input.value=''
+  const out=$('#history')
+  if(cmd==='music') show('music',true)
+  if(cmd==='snow') $('#weather').click()
+  out.textContent=cmd==='clear'?'':cmd==='whoami'?'Everett Kamulda · foggy':cmd==='music'?'Player opened.':cmd==='snow'?'Snow toggled.':cmd==='date'?new Date().toLocaleString():'Commands: whoami, music, snow, date, clear'
 }
+player()
+scene()
+

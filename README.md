@@ -1,18 +1,7 @@
-# Everett Kamulda — Personal site
+# foggy
 
-Responsive personal portfolio built with TypeScript and Vite. It currently focuses on visual work, a featured YouTube Music album, and a short about section; project listings are intentionally omitted for now.
+Personal desktop built with TypeScript, Three.js and Vite. Run npm ci and npm run dev. GitHub Pages publishes dist from main via Actions.
 
-## Local development
+The winter scene uses a generated architectural image projected over a depth mesh. The wallpaper also works without WebGL. Move the pointer or touch the scene to stir the snow. Toggle snow from the taskbar.
 
-```sh
-npm install
-npm run dev
-```
-
-## Build
-
-```sh
-npm run build
-```
-
-GitHub Actions deploys `dist/` to GitHub Pages whenever `main` is updated.
+Music uses remote iTunes previews of Flatsound’s album and links out to the full release on YouTube Music. Press MENU for songs, turn the wheel or use the skip buttons to browse, then press the center to play. Turn the wheel during playback to change volume where supported.
