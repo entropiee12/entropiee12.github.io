@@ -25,7 +25,7 @@ export function drifts(){
       const u=(x+(end-x)*i/n)/1672,v=(y+(bottom-y)*i/n)/941
       return {u,v,depth:inverseDepth(u,v),x:0,y:0,height:(k<4?2.6:1.5)*(.45+Math.random()*.7)}
     })
-    return {points,n,cap:k<4?12:7}
+    return {points,n,minY:0,maxY:0,cap:k<4?12:7}
   })
   let scale=1
   function project(el:HTMLElement,x:number,y:number){
@@ -35,13 +35,19 @@ export function drifts(){
     scale=s*9/941
     const left=rect.left-(s*16-w)*(innerWidth<=800?.23:.32)
     const top=rect.top-(s*9-h)*.06
-    for(const {points} of banks)for(const p of points){
+    for(const bank of banks){
+      const {points,n}=bank
+      for(const p of points){
       p.x=left+s*16*p.u-x*.092*s*4.5*p.depth
       p.y=top+s*9*p.v-y*.058*s*4.5*p.depth
+      }
+      bank.minY=Math.min(points[0].y,points[n].y)-bank.cap*scale-2
+      bank.maxY=Math.max(points[0].y,points[n].y)+2
     }
   }
   function land(x:number,y:number,nx:number,ny:number,size:number){
-    for(const {points,n,cap} of banks){
+    for(const {points,n,cap,minY,maxY} of banks){
+      if(ny<minY || y>maxY)continue
       if(nx<points[0].x || nx>points[n].x)continue
       const f=n*(nx-points[0].x)/(points[n].x-points[0].x)
       const i=Math.max(0,Math.min(n-1,Math.floor(f)))

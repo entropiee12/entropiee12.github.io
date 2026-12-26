@@ -9,7 +9,7 @@ export function wind(){
   document.body.append(spray)
   const ctx=spray.getContext('2d')!
   function resize(){
-    const dpr=Math.min(devicePixelRatio,2)
+    const dpr=Math.min(1.25,devicePixelRatio,Math.sqrt(1500000/(innerWidth*innerHeight)))
     spray.width=innerWidth*dpr
     spray.height=innerHeight*dpr
     ctx.setTransform(dpr,0,0,dpr,0,0)
@@ -32,7 +32,7 @@ export function wind(){
     const strength=(1-distance/radius)*(.16+power*2.8)*Math.min(1,length/radius)
     const removed=depth*Math.min(1,strength)
     const count=Math.min(6,Math.floor(removed*(.5+power)+Math.random()))
-    for(let i=0;i<count && dust.length<420;i++){
+    for(let i=0;i<count && dust.length<185;i++){
       const speed=35+power*270
       dust.push({x:px,y:py+Math.random()*removed,
         vx:speed*(dx/length*.76+Math.random()-.5),

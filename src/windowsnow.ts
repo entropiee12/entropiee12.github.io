@@ -12,8 +12,16 @@ export function windowSnow(win:HTMLElement){
   const ctx=layer.getContext('2d')!
   const strips=[0,1,2].map(()=>({start:0,end:0,base:0,heights:new Float32Array(0)}))
   let x=0,y=0,lastWidth=0,lastTab=0,lastDpr=0,dirty=true
+  let changed=true
+  const invalidate=()=>{changed=true}
+  new MutationObserver(invalidate).observe(win,{attributes:true,attributeFilter:['style','hidden']})
+  const observer=new ResizeObserver(invalidate)
+  observer.observe(tab)
+  observer.observe(win)
+  addEventListener('resize',invalidate)
   function update(){
-    if(win.hidden)return
+    if(!changed || win.hidden)return
+    changed=false
     const rect=win.getBoundingClientRect(),bar=tab.getBoundingClientRect()
     x=rect.left;y=rect.top
     const w=rect.width,dpr=Math.min(devicePixelRatio,2)
@@ -59,7 +67,7 @@ export function windowSnow(win:HTMLElement){
     }
   }
   function paint(enabled:boolean){
-    layer.hidden=!enabled
+    if(layer.hidden===enabled)layer.hidden=!enabled
     if(!enabled || win.hidden || !dirty)return
     dirty=false
     ctx.clearRect(0,-18,lastWidth,54)
