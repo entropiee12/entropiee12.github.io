@@ -1,7 +1,9 @@
-# foggy
+# entropiee
 
-Personal desktop built with TypeScript, Three.js and Vite. Run npm ci and npm run dev. GitHub Pages publishes dist from main via Actions.
+A personal desktop in TypeScript, Three.js and Vite. Run npm ci and npm run dev locally. Pages deploys dist on pushes to main.
 
-The winter scene uses a generated architectural image projected over a depth mesh. The wallpaper also works without WebGL. Move the pointer or touch the scene to stir the snow. Toggle snow from the taskbar.
+Drag a window by its tab, resize with the lower right grip or use arrow keys while either is focused. Double-click a tab to zoom or restore. The Deskbar menu can arrange the windows or reveal the wallpaper.
 
-Music uses remote iTunes previews of Flatsound’s album and links out to the full release on YouTube Music. Press MENU for songs, turn the wheel or use the skip buttons to browse, then press the center to play. Turn the wheel during playback to change volume where supported.
+The terminal supports a small built-in command set. Type help to see it. The music player streams iTunes previews of Flatsound’s album. Press MENU to browse and the center to select.
+
+The generated photograph is projected onto a depth mesh. Falling snow accumulates on mapped ledges using the same camera projection. The CSS background remains when WebGL is unavailable.

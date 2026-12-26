@@ -3,6 +3,7 @@ import { $ } from './dom'
 
 export function player(){
   const audio=new Audio()
+  document.body.append(audio)
   audio.preload='none'
   const list=$('#list'), seek=$<HTMLInputElement>('#seek')
   let index=0, selected=0, headingTimer=0
