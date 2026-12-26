@@ -1,17 +1,4 @@
-
-const original=`Zov — a systems programming language
-
-I’m building Zov to work close to the machine. The compiler checks ownership and borrowing before it generates code.
-
-By default, Zov emits ISO C99. The experimental native backend generates machine code directly for a limited subset of the language.
-
-Try it after installing Zov
-
-  zov init hello
-  cd hello
-  zov run
-
-The toolchain also handles packages. I keep formatting, linting and documentation in separate tools — zovfmt, zovlint and zovdoc.`
+import {home,base,original,watch,write,read,remove,exists,stored,documents,resolve,short,leaf,parent,relocated} from './fs'
 
 export const noteIcon=`<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#493b2c" stroke-width="1.5">
 <path d="M8 7h30v37H8z" fill="#ad9372"/><path d="M6 5h30v37H6z" fill="#fff3bc"/>
@@ -19,24 +6,12 @@ export const noteIcon=`<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#493b
 <path d="M12 2v7m6-7v7m6-7v7m6-7v7" stroke-width="3"/>
 <path fill="#ffb735" d="m22 38 2-8 16-19 5 4-16 20z"/><path fill="#fff1d4" d="m22 38 2-8 5 5z"/></svg>`
 
-const base='zov.txt',key='entropiee.notes.v1'
-const notes=new Map<string,string>([[base,original]])
-let stored=true
-try{
-  const old=localStorage.getItem('entropiee.zov.txt')
-  if(old!==null)notes.set(base,old)
-  for(const [id,text] of JSON.parse(localStorage.getItem(key)??'[]')){
-    if(typeof id==='string' && typeof text==='string')notes.set(id,text)
-  }
-}catch{stored=false}
-const updates=new Set<()=>void>()
-
 export function notepad(win:HTMLElement){
   const $=<T extends HTMLElement=HTMLElement>(selector:string)=>win.querySelector<T>(selector)!
   win.innerHTML=`<div class="paper">
     <div class="tools">
       <select class="documents" aria-label="Switch document"></select>
-      <button class="newNote">New</button><button class="openNote">Open…</button>
+      <button class="newNote">New</button><button class="openNote" title="Import a text file from this device">Import</button>
       <input hidden type="file" class="fileNote" accept="text/*,.md,.zov,.json,.ts,.c,.h">
       <button class="downloadNote">Save as…</button><button class="findNote">Find</button>
     </div>
@@ -48,7 +23,7 @@ export function notepad(win:HTMLElement){
     <div class="noteStatus"><span class="saved"></span>
       <a href="https://github.com/entropiee12/zov" target="_blank" rel="noopener">Source ↗</a>
       <a href="https://zov-lang.pages.dev/" target="_blank" rel="noopener">Docs ↗</a>
-      <button class="resetNote">Reset</button><span class="cursor"></span></div>
+      <button class="exportNote">Export</button><button class="resetNote">Reset</button><span class="cursor"></span></div>
   </div>`
   const edit=$<HTMLTextAreaElement>('textarea'),status=$('.saved')
   const docs=$<HTMLSelectElement>('.documents'),file=$<HTMLInputElement>('.fileNote')
@@ -59,27 +34,29 @@ export function notepad(win:HTMLElement){
     $('.cursor').textContent='Ln '+before.split('\n').length+', Col '+(before.length-before.lastIndexOf('\n'))
   }
   function save(){
-    notes.set(name,edit.value)
-    try{localStorage.setItem(key,JSON.stringify([...notes]));stored=true}
-    catch{stored=false}
+    write(name,edit.value)
     status.textContent=stored?'Saved locally':'Session only'
     cursor()
-    for(const update of updates)if(update!==sync)update()
   }
-  function sync(){
-    if(!notes.has(name))return open(base)
-    if(edit.value!==notes.get(name)){
-      edit.value=notes.get(name)!
-      fitText()
-      cursor()
-    }
-    if(docs.length!==notes.size || [...notes.keys()].some((id,i)=>docs.options[i].value!==id)){
-      docs.replaceChildren(...Array.from(notes.keys(),n=>new Option(n,n)))
-      docs.value=name
-    }
+  function options(){
+    docs.replaceChildren(...documents().map(n=>new Option(n.startsWith(home+'/')?n.slice(home.length+1):n,n)))
+    docs.value=name
+    docs.title=short(name)
   }
-  updates.add(sync)
-  win.addEventListener('dispose',()=>updates.delete(sync))
+  watch(win,change=>{
+    const next=relocated(name,change)
+    if(!exists(next))return open(base)
+    if(next!==name)return open(next)
+    if(change.path===name){
+      const text=read(name)
+      if(edit.value!==text){
+        edit.value=text
+        fitText()
+        cursor()
+      }
+    }else if(!change.contentOnly)options()
+  })
+  win.addEventListener('openpath',e=>open((e as CustomEvent<string>).detail))
   // Scroll the entire ruled sheet so the browser moves ink and paper together.
   const sheet=$('.sheet')
   const nativeSizing=CSS.supports('field-sizing','content')
@@ -99,13 +76,12 @@ export function notepad(win:HTMLElement){
   edit.addEventListener('selectionchange',cursor)
   function open(id:string){
     name=id
-    docs.replaceChildren(...Array.from(notes.keys(),n=>new Option(n,n)))
-    docs.value=id
-    win.dataset.file=id
+    options()
+    win.dataset.file=leaf(id)
     const title=win.querySelector('header span')
-    if(title && !win.classList.contains('stack'))title.textContent=id+' — Notepad'
-    edit.setAttribute('aria-label','Edit '+id)
-    edit.value=notes.get(id)!
+    if(title)title.textContent=leaf(id)+(win.classList.contains('stack')?'':' — Notepad')
+    edit.setAttribute('aria-label','Edit '+leaf(id))
+    edit.value=read(id)
     edit.setSelectionRange(0,0)
     search.hidden=true
     fitText()
@@ -116,10 +92,11 @@ export function notepad(win:HTMLElement){
     cursor()
   }
   function create(id:string,text:string){
-    const dot=id.lastIndexOf('.'),stem=dot>0?id.slice(0,dot):id,ext=dot>0?id.slice(dot):''
+    id=resolve('./'+id,parent(name))
+    const dot=id.lastIndexOf('.'),stem=dot>id.lastIndexOf('/')?id.slice(0,dot):id,ext=dot>id.lastIndexOf('/')?id.slice(dot):''
     let next=id
-    for(let i=2;notes.has(next);i++)next=stem+' '+i+ext
-    notes.set(next,text)
+    for(let i=2;exists(next);i++)next=stem+' '+i+ext
+    write(next,text)
     open(next)
     save()
     edit.focus()
@@ -141,26 +118,28 @@ export function notepad(win:HTMLElement){
   $('.resetNote').onclick=()=>{
     if(name===base){
       if(edit.value!==original && !confirm('Replace your edits with the original Zov note?'))return
-      notes.set(base,original)
+      write(base,original)
     }else{
       if(!confirm('Delete the local note “'+name+'”?'))return
-      notes.delete(name)
+      remove(name)
     }
     open(base)
     save()
   }
   $('.downloadNote').onclick=()=>{
-    const id=prompt('Save a copy as',name)?.trim()
-    if(!id)return
-    if(id!==name && !notes.has(id)){
-      if(name!==base)notes.delete(name)
-      notes.set(id,edit.value)
+    const input=prompt('Save in Files',short(name))?.trim()
+    if(!input)return
+    try{
+      const id=resolve(input,parent(name))
+      if(id!==name && exists(id) && !confirm('Replace '+short(id)+'?'))return
+      write(id,edit.value)
       open(id)
-      save()
-    }
+    }catch(error){alert(String(error))}
+  }
+  $('.exportNote').onclick=()=>{
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([edit.value],{type:'text/plain;charset=utf-8'}))
-    link.download=id
+    link.download=leaf(name)
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }

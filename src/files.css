@@ -1,0 +1,19 @@
+.browser{height:calc(100% - 29px);display:flex;flex-direction:column;background:#e1d8c7;border:4px ridge #e0d6c3;color:#32291f;font:13px Arial,sans-serif;pointer-events:auto}
+.shade .browser,.stacked section:not(.focused)>.browser{display:none}
+.browser form{gap:3px;padding:4px}
+.browser input{flex:1;min-width:0;background:#fff9e9;border:2px inset #ded4c3;font:13px monospace;padding:4px}
+.browser button{padding:5px 7px}
+.browser button:not(:disabled):hover,.browser button[aria-pressed=true]{background:#ffda81}
+.browser button:disabled{opacity:.45}
+.browser form button{box-shadow:inset 1px 1px white,inset -1px -1px #908575;background:var(--stone);font-weight:bold}
+.fileTools{display:flex;flex-wrap:wrap}
+.entries{flex:1;overflow:auto;min-height:0;background:#fff9e9;padding:5px;border:2px inset #d7cdbb}
+.entries>div{display:flex;align-items:center;border-bottom:1px solid #e8dec8}
+.entries button:first-child{display:flex;align-items:center;flex:1;gap:8px;text-align:left;overflow-wrap:anywhere}
+.entries svg,.entries b{width:23px;height:23px;flex:none;text-align:center;font-size:20px}
+.entries button:last-child{font-size:12px;color:#795528}
+.fileStatus{padding:4px 22px 4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell label i{display:inline-block;max-width:14ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+@media(max-width:540px){.shell label i{max-width:5ch}}
+@media(min-width:850px) and (max-height:475px){nav[aria-label]{--tile:56px}}
+.paper .noteStatus{flex-wrap:wrap}

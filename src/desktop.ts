@@ -18,6 +18,7 @@ function stack(enabled:boolean){
     const bar=win.querySelector('header')!
     const label=labelOf(win)
     if(win.id==='music')bar.querySelector('span')!.textContent=enabled?'Music':'iPod Classic'
+    if(win.id==='files')bar.querySelector('span')!.textContent='Files'
     if(appOf(win)==='about')bar.querySelector('span')!.textContent=enabled?label:label+' — entropiee@home'
     bar.setAttribute('aria-label',enabled?label+' tab':'Move '+label+' with arrow keys')
     bar.querySelector('.zoom')!.setAttribute('aria-label',(enabled?'Restore ':'Zoom ')+label)
@@ -31,7 +32,7 @@ function stacked(){return $('main').classList.contains('stacked')}
 function activate(win:HTMLElement){
   win.classList.remove('shade')
   focus(win)
-  win.querySelector<HTMLElement>(appOf(win)==='about'?'.command':appOf(win)==='notes'?'textarea':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
+  win.querySelector<HTMLElement>(win.id==='files'?'.homeDir':appOf(win)==='about'?'.command':appOf(win)==='notes'?'textarea':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
 }
 function cycle(reverse=false){
   const open=frames.filter(w=>!w.hidden)
@@ -54,7 +55,7 @@ const dockTile=(win:HTMLElement)=>$('nav [data-toggle="'+appOf(win)+'"]')
 function syncDock(){
   const icons=$('#icons')
   icons.replaceChildren()
-  for(const base of frames.slice(0,3)){
+  for(const base of frames.slice(0,4)){
     const tile=dockTile(base)
     const group=frames.filter(w=>appOf(w)===base.id && owner.has(w))
     const visible=group.filter(w=>!w.hidden)
@@ -169,7 +170,7 @@ function workspaces(){
 }
 export function desktop(init:(win:HTMLElement)=>void){
   const main=$('main')
-  frames.push($('#about'),$('#music'),$('#notes'))
+  frames.push($('#about'),$('#music'),$('#notes'),$('#files'))
   function place(win:HTMLElement,x:number,y:number,width:number,height:number){
     const pod=win.id==='music', w=main.clientWidth,h=main.clientHeight
     width=clamp(width,pod?196:280,Math.min(w-12,pod?(h-42)/1.6:w))
@@ -196,7 +197,8 @@ export function desktop(init:(win:HTMLElement)=>void){
     place(frames[1],narrow?(w-pod)/2:podX,(h-pod*1.6-29)*.53,pod,0)
     place(frames[2],narrow?10:Math.max(8,Math.min(w*.225,podX-noteWidth-28)),noteY,
       narrow?w-20:noteWidth,narrow?Math.min(h-40,378):Math.min(378,termY-gap-noteY))
-    for(const win of frames.slice(3)){
+    place(frames[3],w*.23,h*.16,Math.min(484,w-18),Math.min(355,h-20))
+    for(const win of frames.slice(4)){
       place(win,parseFloat(win.style.left),parseFloat(win.style.top),parseFloat(win.style.width),parseFloat(win.style.height))
     }
     if(stacked())stack(true)
@@ -299,7 +301,7 @@ export function desktop(init:(win:HTMLElement)=>void){
     init(win)
     frames.push(win)
     mount(win)
-    const offset=((frames.length-4)%7)*26
+    const offset=((frames.length-5)%7)*26
     const width=Math.min(main.clientWidth-20,app==='notes'?442:518)
     const height=Math.min(main.clientHeight-20,app==='notes'?378:324)
     place(win,(main.clientWidth-width)*.42+offset,(main.clientHeight-height)*.38+offset,width,height)
@@ -310,11 +312,13 @@ export function desktop(init:(win:HTMLElement)=>void){
   layout()
   workspaces()
   function arrange(){
+    const keepFiles=owner.has(frames[3])
     zoomed.clear()
     owner.clear()
     minimized.clear()
     if(main.clientWidth<700 || main.clientHeight<400)zoomed.add(space)
     for(const win of frames){
+      if(win.id==='files'&&!keepFiles)continue
       owner.set(win,space)
       win.classList.remove('shade')
     }
@@ -415,6 +419,7 @@ function windowMenus(spawn:(app:App)=>void){
       if(frames.some(w=>w!==win && !w.hidden))item('Switch window','F6',()=>cycle())
       item('Close','',()=>win.querySelector<HTMLElement>('.close')!.click(),true)
     }else{
+      item('Files','',()=>show('files'))
       item('New Terminal','',()=>spawn('about'))
       item('New Notepad','',()=>spawn('notes'))
       item('iPod Classic','',()=>show('music'))
