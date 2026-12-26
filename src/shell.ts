@@ -54,7 +54,7 @@ export function shell(){
           if(!$('#list').hidden)$('#menu').click()
           $('#play').click()
         }
-        return output('Preview · '+$('#track').textContent)
+        return output('Playing · '+$('#track').textContent)
       }
       case 'pause':audio.pause();return output('Paused')
       case 'next':case 'prev':

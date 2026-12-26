@@ -21,9 +21,10 @@ export function scene(){
     import('./tower').then(({tower})=>{render=tower(world); ready=true}).catch(()=>{/* CSS wallpaper remains available. */})
   }
   const rand=Math.random
-  const flakes=Array.from({length:750},()=>({u:rand(),v:rand(),z:rand()**2,dx:0,dy:0}))
+  const flakes=Array.from({length:560},()=>({u:rand(),v:rand(),z:rand()**2,dx:0,dy:0,active:false}))
   function resize(){
-    floor=new Float32Array(Math.ceil(innerWidth/3)+2)
+    const previous=floor
+    floor=Float32Array.from({length:Math.ceil(innerWidth/3)+2},(_,i)=>previous[Math.floor(i*previous.length/(Math.ceil(innerWidth/3)+2))]??0)
     banks.project(world,world.childElementCount?px:0,world.childElementCount?py:0)
     const dpr=Math.min(devicePixelRatio,1.35,Math.sqrt(1700000/(innerWidth*innerHeight)))
     canvas.width=innerWidth*dpr
@@ -34,14 +35,24 @@ export function scene(){
   addEventListener('resize',resize)
   function gust(e:PointerEvent){
     const elapsed=e.timeStamp-stamp
-    if(snow && pointer===e.pointerId && e.type==='pointermove' && elapsed>=0 && elapsed<180){
+    if(snow && pointer===e.pointerId && e.type==='pointermove' && elapsed>=0 && (elapsed<180 || Math.hypot(e.clientX-x,e.clientY-y)<24)){
       const dx=e.clientX-x,dy=e.clientY-y
       const factor=Math.min(1000/Math.max(4,elapsed),1600/Math.max(1,Math.hypot(dx,dy)))
       vx=dx*factor;vy=dy*factor
       breeze.sweep(x,y,e.clientX,e.clientY,elapsed)
       banks.brush(breeze.lift)
       for(const surface of surfaces)surface.brush(breeze.lift)
-      floor.forEach((height,i)=>{floor[i]-=breeze.lift(i*3,innerHeight-height,height)})
+      if(Math.max(y,e.clientY)>innerHeight-90){
+        floor.forEach((height,i)=>{
+          floor[i]-=breeze.lift(i*3,innerHeight-height,height,(offset,amount)=>{
+            const j=i+offset
+            if(j<0 || j>=floor.length-1)return 0
+            const accepted=Math.min(amount,Math.max(0,32-floor[j]))
+            floor[j]+=accepted
+            return accepted
+          })
+        })
+      }
     }
     stamp=e.timeStamp;pointer=e.pointerId
     x=e.clientX;y=e.clientY
@@ -64,6 +75,19 @@ export function scene(){
       breeze.paint(0,false)
       for(const surface of surfaces)surface.paint(false)
     }
+  }
+  function settle(ox:number,oy:number,nx:number,ny:number,mass:number){
+    if(surfaces[0].land(nx,oy,ny,mass,true) || surfaces[1].land(nx,oy,ny,mass,true)
+      || banks.land(ox,oy,nx,ny,mass,true))return true
+    const j=Math.floor(nx/3)
+    if(ny<innerHeight-floor[j])return false
+    // Let returning snow slide down the sides of a mound.
+    let low=j
+    for(let k=Math.max(0,j-3);k<=Math.min(floor.length-2,j+3);k++){
+      if(floor[k]<floor[low])low=k
+    }
+    floor[low]+=mass
+    return true
   }
   function frame(t:number){
     requestAnimationFrame(frame)
@@ -89,7 +113,7 @@ export function scene(){
     if(!snow)return
     const w=innerWidth,h=innerHeight
     ctx.clearRect(0,0,w,h)
-    breeze.paint(dt,snow)
+    breeze.paint(dt,snow,settle)
     for(const surface of surfaces){
       surface.update()
       surface.paint(snow)
@@ -107,12 +131,15 @@ export function scene(){
     const damping=Math.exp(-dt*3)
     const count=Math.min(560,100+w*h/2500)*(light?.55:1)
     ctx.beginPath()
-    for(let i=0;i<count;i++){
+    for(let i=0;i<flakes.length;i++){
       const p=flakes[i],z=p.z
+      // Retire surplus flakes only on landing when the frame budget drops.
+      if(i<count)p.active=true
+      if(!p.active)continue
       const ax=p.u*w-x,ay=p.v*h-y,d=Math.abs(ax)>52 || Math.abs(ay)>52?131:Math.sqrt(ax*ax+ay*ay)
-      const push=Math.max(0,1-d/(10+speed*42))*dt*(.5+z)
-      p.dx=(p.dx+(ax*(1+speed*6)+vx*.72)*push)*damping
-      p.dy=(p.dy+(ay*(1+speed*6)+vy*.72)*push)*damping
+      const push=Math.max(0,1-d/(19+speed*33))*dt*(.5+z)
+      p.dx=(p.dx+(ax*(2+speed*5)+vx*.72)*push)*damping
+      p.dy=(p.dy+(ay*(2+speed*5)+vy*.72)*push)*damping
       const oldX=p.u*w,oldY=p.v*h
       p.u=(1+p.u+dt*(p.dx+10+z*19+Math.sin(t*.0007+i)*24)/w)%1
       p.v=(1+p.v+dt*(p.dy+16+z*76)/h)%1
@@ -121,14 +148,14 @@ export function scene(){
         (z>.16 && (surfaces[0].land(nx,oldY,ny,1.8+z*2)||surfaces[1].land(nx,oldY,ny,1.8+z*2))) ||
         (z<.82 && banks.land(oldX,oldY,nx,ny,1.1+z*2))
       )){
-        p.v=0;p.u=rand();p.dx=p.dy=0
+        p.active=i<count;p.v=0;p.u=rand();p.dx=p.dy=0
         continue
       }
       if(ny>=h-floor[j]-1 || ny<oldY-h/2){
         for(let k=Math.max(0,j-5);k<=Math.min(floor.length-1,j+5);k++){
-          floor[k]+=(1+z)*(1-Math.abs(k-j)/6)*(1-floor[k]/22)
+          floor[k]+=(1+z)*(1-Math.abs(k-j)/6)*Math.max(0,1-floor[k]/22)
         }
-        p.v=0;p.u=rand();p.dx=p.dy=0
+        p.active=i<count;p.v=0;p.u=rand();p.dx=p.dy=0
         continue
       }
       const r=.48+z*1.85

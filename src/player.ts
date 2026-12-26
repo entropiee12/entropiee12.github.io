@@ -8,9 +8,9 @@ export function player(){
   const list=$('#list'), seek=$<HTMLInputElement>('#seek')
   let index=0, selected=0, headingTimer=0
   const wrap=(n:number)=>(n+tracks.length)%tracks.length
-  const time=(seconds:number)=>'0:'+String(Math.floor(seconds)).padStart(2,'0')
+  const time=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0')
   function update(){
-    const length=Number.isFinite(audio.duration)?audio.duration:30
+    const length=Number.isFinite(audio.duration)?audio.duration:tracks[index].duration
     seek.max=String(length)
     seek.value=String(audio.currentTime)
     seek.style.setProperty('--progress',100*audio.currentTime/length+'%')
@@ -31,7 +31,7 @@ export function player(){
     if(open) highlight()
     title()
   }
-  function error(){ $('#heading').textContent='Preview unavailable' }
+  function error(){ $('#heading').textContent='Track unavailable' }
   function toggle(){
     if(audio.paused) {
       title()
@@ -42,10 +42,11 @@ export function player(){
     index=wrap(n)
     const track=tracks[index]
     audio.src=track.url
+    audio.load()
     $('#track').textContent=track.title
     $('#track').title=track.title
     $('#count').textContent=(index+1)+' of '+tracks.length
-    $<HTMLAnchorElement>('#preview').href=track.link
+    $('#duration').textContent=time(track.duration)
     menu(false)
     update()
     if(start) toggle()

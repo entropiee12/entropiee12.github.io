@@ -1,4 +1,4 @@
-type Puff={x:number,y:number,vx:number,vy:number,r:number,life:number}
+type Puff={x:number,y:number,vx:number,vy:number,r:number,mass:number}
 
 // Measure a sweep in CSS pixels per second. Sample the entire segment so a
 // fast pass between two pointer events still touches the snow in between.
@@ -22,38 +22,60 @@ export function wind(){
     x=ax;y=ay;dx=bx-ax;dy=by-ay
     length=Math.hypot(dx,dy)
     power=Math.min(1,length*1000/(Math.max(4,ms)*1650))
-    radius=5+power*21
+    radius=10+power*15
   }
-  function lift(px:number,py:number,depth:number){
-    if(depth<.05 || !length || Math.abs(px-x)>Math.abs(dx)+radius || Math.abs(py-y)>Math.abs(dy)+radius)return 0
+  // Transfer the slow part of a stroke to nearby cells. Only remove the
+  // amount they accept, or the amount carried by actual airborne particles.
+  function lift(px:number,py:number,depth:number,deposit:(offset:number,amount:number)=>number){
+    if(depth<.05 || !length || Math.abs(px-x)>Math.abs(dx)+radius || Math.abs(py-y)>Math.abs(dy)+radius+depth)return 0
     const t=Math.min(1,Math.max(0,((px-x)*dx+(py-y)*dy)/(length*length)))
-    const distance=Math.hypot(px-x-t*dx,py-y-t*dy)
+    const ax=px-x-t*dx,ay=py-y-t*dy
+    const distance=Math.hypot(ax,Math.min(0,ay+depth)+Math.max(0,ay))
     if(distance>=radius)return 0
-    const strength=(1-distance/radius)*(.04+power*power*1.25)*Math.min(1,length/radius)
-    const removed=depth*Math.min(1,strength)
-    const count=Math.min(6,Math.floor(removed*(.34+power*.6)+Math.random()))
-    for(let i=0;i<count && dust.length<185;i++){
-      const speed=22+power*138
-      dust.push({x:px,y:py+Math.random()*removed,
-        vx:speed*(dx/length*.76+Math.random()-.5),
-        vy:speed*(dy/length*.38-.35-Math.random()*.8),
-        r:.65+Math.random()*1.65,life:.45+Math.random()*.52})
+    const weight=(1-distance/radius)*Math.min(1,length/radius)
+    const moved=depth*(1-Math.exp(-weight*(.68+power*1.55)))
+    const direction=Math.abs(dx)>.25*length?Math.sign(dx):(ax<0?-1:1)
+    const loft=Math.max(0,(power-.16)/.84)
+    let ridge=moved*(1-loft)
+    let removed=0
+    for(let j=4;j<=9 && ridge>.001;j++){
+      const accepted=deposit(direction*j,ridge/(10-j))
+      ridge-=accepted
+      removed+=accepted
+    }
+    const air=moved*loft+ridge
+    if(air>.04 && dust.length<185){
+      const count=Math.min(185-dust.length,Math.ceil(air/1.8))
+      const speed=24+power*132
+      for(let i=0;i<count;i++){
+        dust.push({x:px,y:py,
+          vx:speed*(dx/length*.76+Math.random()-.5),
+          vy:speed*(dy/length*.32-.52-Math.random()*.65),
+          r:Math.min(2.3,.65+Math.sqrt(air/count)),mass:air/count})
+      }
+      removed+=air
     }
     return removed
   }
-  function paint(dt:number,enabled:boolean){
+  function paint(dt:number,enabled:boolean,land?:(x:number,y:number,nx:number,ny:number,mass:number)=>boolean){
     if(!dust.length)return
     ctx.clearRect(0,0,innerWidth,innerHeight)
-    if(!enabled){dust.length=0;return}
+    if(!enabled)return
     ctx.fillStyle='#fff8e8'
     for(let i=dust.length-1;i>=0;i--){
       const p=dust[i]
-      p.life-=dt
-      if(p.life<=0){dust.splice(i,1);continue}
+      const ox=p.x,oy=p.y
       p.x+=p.vx*dt;p.y+=p.vy*dt
+      if(p.x<0 || p.x>=innerWidth){
+        p.x=Math.min(innerWidth-1,Math.max(0,p.x))
+        p.vx*=-.45
+      }
       p.vx*=Math.exp(-2.4*dt)
       p.vy+=dt*(520-p.vy*2.2)
-      ctx.globalAlpha=Math.min(1,p.life*3)
+      if(p.y>=oy && land?.(ox,oy,p.x,p.y,p.mass)){
+        dust.splice(i,1)
+        continue
+      }
       ctx.beginPath()
       ctx.arc(p.x,p.y,p.r,0,Math.PI*2)
       ctx.fill()

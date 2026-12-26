@@ -42,15 +42,21 @@ export function windowSnow(win:HTMLElement){
     fit(2,right,w-(pod?w*.09:1),bar.height+1)
     dirty=true
   }
-  function land(px:number,py:number,ny:number,size:number){
+  function land(px:number,py:number,ny:number,size:number,settling=false){
     if(win.hidden || px<x || px>x+lastWidth || py>y+31 || ny<y-16)return false
     for(const {start,end,base,heights} of strips){
       if(px<x+start || px>=x+end || !heights.length)continue
       const i=Math.floor((px-x-start)/(end-start)*heights.length)
       const top=y+base-heights[i]
       if(py>top || ny<top)continue
+      if(settling){
+        if(heights[i]+size>16)continue
+        heights[i]+=size
+        dirty=true
+        return true
+      }
       for(let j=Math.max(0,i-4);j<=Math.min(heights.length-1,i+4);j++){
-        heights[j]+=size*(1-Math.abs(i-j)/5)*(1-heights[j]/13)
+        heights[j]+=size*(1-Math.abs(i-j)/5)*Math.max(0,1-heights[j]/13)
       }
       dirty=true
       return true
@@ -61,7 +67,13 @@ export function windowSnow(win:HTMLElement){
     if(win.hidden)return
     for(const {start,end,base,heights} of strips){
       heights.forEach((h,i)=>{
-        const removed=lift(x+start+(end-start)*i/Math.max(1,heights.length-1),y+base-h,h)
+        const removed=lift(x+start+(end-start)*i/Math.max(1,heights.length-1),y+base-h,h,(offset,amount)=>{
+          const j=i+offset
+          if(j<0 || j>=heights.length)return 0
+          const accepted=Math.min(amount,Math.max(0,16-heights[j]))
+          heights[j]+=accepted
+          return accepted
+        })
         if(removed){heights[i]-=removed;dirty=true}
       })
     }

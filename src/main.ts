@@ -21,8 +21,8 @@ document.querySelector('#app')!.innerHTML = `
 <div class="glass"><div class="lcd">
 <div class="strip"><span id="state">Ⅱ</span><strong id="heading">Now Playing</strong><span class="battery"></span></div>
 <div id="now"><div class="record"><img src="${new URL('./cover.jpg',import.meta.url)}" alt="Flatsound album cover" draggable="false"><div><small id="count"></small><strong id="track"></strong><span>Flatsound</span></div></div>
-<input type="range" aria-label="Seek preview" id="seek" min="0" max="30" value="0" step=".1">
-<div class="times"><span id="elapsed">0:00</span><a id="preview" target="_blank" rel="noreferrer">iTunes preview ↗</a><span id="left">−0:30</span></div></div>
+<input type="range" aria-label="Seek song" id="seek" min="0" max="0" value="0" step=".1">
+<div class="times"><span id="elapsed">0:00</span><span id="duration"></span><span id="left">−0:00</span></div></div>
 <div id="list" hidden></div></div></div>
 <div class="wheel">
 <button id="menu" aria-label="Track menu">MENU</button>

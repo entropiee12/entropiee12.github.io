@@ -41,11 +41,11 @@ export function drifts(){
       p.x=left+s*16*p.u-x*.092*s*4.5*p.depth
       p.y=top+s*9*p.v-y*.058*s*4.5*p.depth
       }
-      bank.minY=Math.min(points[0].y,points[n].y)-bank.cap*scale-2
+      bank.minY=Math.min(points[0].y,points[n].y)-(bank.cap+5)*scale-2
       bank.maxY=Math.max(points[0].y,points[n].y)+2
     }
   }
-  function land(x:number,y:number,nx:number,ny:number,size:number){
+  function land(x:number,y:number,nx:number,ny:number,size:number,settling=false){
     for(const {points,n,cap,minY,maxY} of banks){
       if(ny<minY || y>maxY)continue
       if(nx<points[0].x || nx>points[n].x)continue
@@ -55,18 +55,30 @@ export function drifts(){
       const slope=(q.y-p.y)/(q.x-p.x)
       const level=p.y+(nx-p.x)*slope-p.height*scale
       if(y>level+(x-nx)*slope || ny<level)continue
+      if(settling){
+        if(p.height+size/scale>cap+5)continue
+        p.height+=size/scale
+        return true
+      }
       for(let j=Math.max(0,i-3);j<=Math.min(n,i+3);j++){
         const point=points[j]
-        point.height+=size*(1-Math.abs(j-i)/4)*(1-point.height/cap)
+        point.height+=size*(1-Math.abs(j-i)/4)*Math.max(0,1-point.height/cap)
       }
       return true
     }
     return false
   }
   function brush(lift:Lift){
-    for(const {points} of banks)for(const p of points){
+    for(const {points,cap} of banks)for(let i=0;i<points.length;i++){
+      const p=points[i]
       const depth=p.height*scale
-      p.height-=lift(p.x,p.y-depth,depth)/scale
+      p.height-=lift(p.x,p.y-depth,depth,(offset,amount)=>{
+        const target=points[i+offset]
+        if(!target)return 0
+        const accepted=Math.min(amount,Math.max(0,cap+5-target.height)*scale)
+        target.height+=accepted/scale
+        return accepted
+      })/scale
     }
   }
   function paint(ctx:CanvasRenderingContext2D){
