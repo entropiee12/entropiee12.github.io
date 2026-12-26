@@ -2,9 +2,23 @@ import { library } from './library'
 import { tracks } from './tracks'
 import { $ } from './dom'
 
+function randomOpener(){
+  const key='entropiee.lastOpener'
+  let previous=-1
+  try{previous=Number(localStorage.getItem(key)??-1)}catch{/* storage disabled */}
+  const skip=tracks.length>1 && Number.isInteger(previous) && previous>=0 && previous<tracks.length
+  const pick=Math.floor(Math.random()*(tracks.length-Number(skip)))
+  const index=skip && pick>=previous?pick+1:pick
+  try{localStorage.setItem(key,String(index))}catch{/* storage disabled */}
+  return index
+}
+
+// Choose before requesting audio so the browser never preloads the wrong song.
+const audio=$<HTMLAudioElement>('#album')
+const opener=randomOpener()
+audio.src=tracks[opener].url
+
 export function player(){
-  // Keep the stream the HTML parser started before the desktop mounted.
-  const audio=$<HTMLAudioElement>('#album')
   const list=$('#list'), seek=$<HTMLInputElement>('#seek')
   let index=0, selected=0, headingTimer=0
   const wrap=(n:number)=>(n+tracks.length)%tracks.length
@@ -223,5 +237,5 @@ export function player(){
   for(const type of ['pointerdown','pointerup','click','keydown']){
     document.addEventListener(type,firstGesture,{capture:true,signal:unlock.signal})
   }
-  load(0,true,true)
+  load(opener,true,true)
 }
