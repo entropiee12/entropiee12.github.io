@@ -1,3 +1,4 @@
+import { library } from './library'
 import { tracks } from './tracks'
 import { $ } from './dom'
 
@@ -10,6 +11,7 @@ export function player(){
   const wrap=(n:number)=>(n+tracks.length)%tracks.length
   const time=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0')
   let status='Now Playing', watchdog=0, local='', request:AbortController|undefined
+  const sync=library(i=>load(i,true),toggle,seconds=>{audio.currentTime=seconds;update()})
   function update(){
     const length=Number.isFinite(audio.duration)?audio.duration:tracks[index].duration
     seek.max=String(length)
@@ -17,6 +19,7 @@ export function player(){
     seek.style.setProperty('--progress',100*audio.currentTime/length+'%')
     $('#elapsed').textContent=time(audio.currentTime)
     $('#left').textContent='−'+time(Math.ceil(length-audio.currentTime))
+    sync(index,!audio.paused || !!request,length,audio.currentTime,headingTimer?$('#heading').textContent || status:status)
     $('#state').textContent=status==='Loading…' || request?'…':audio.paused?'Ⅱ':'▶'
   }
   const title=()=>$('#heading').textContent=list.hidden?status:'Songs'
@@ -35,6 +38,7 @@ export function player(){
   function show(message:string){
     status=message
     clearTimeout(headingTimer)
+    headingTimer=0
     title()
     update()
   }
@@ -138,20 +142,27 @@ export function player(){
     else fail()
   }
   audio.onended=()=>load(index+1,true)
-  $('#menu').onclick=()=>menu(list.hidden)
-  $('#select').onclick=$('#play').onclick=()=>list.hidden?toggle():load(selected,true)
+  const expanded=()=>$('#music').classList.contains('stack')
+  $('#menu').onclick=()=>{
+    if(expanded()){
+      const tabs=document.querySelectorAll<HTMLButtonElement>('.explore button')
+      tabs[$('#browser').hidden?1:0].click()
+    }else menu(list.hidden)
+  }
+  $('#select').onclick=$('#play').onclick=()=>expanded() || list.hidden?toggle():load(selected,true)
   function step(dir:number){
-    if(list.hidden) load(index+dir,!!request || !audio.paused)
+    if(expanded() || list.hidden) load(index+dir,!!request || !audio.paused)
     else {selected=wrap(selected+dir);highlight()}
   }
   $('#next').onclick=()=>step(1)
   $('#prev').onclick=()=>step(-1)
   function rotate(dir:number){
-    if(!list.hidden) return step(dir)
+    if(!expanded() && !list.hidden) return step(dir)
     audio.volume=Math.max(0,Math.min(1,audio.volume+dir*.05))
     $('#heading').textContent='Volume '+Math.round(audio.volume*100)+'%'
+    if(expanded())$('#feedback').textContent=$('#heading').textContent
     clearTimeout(headingTimer)
-    headingTimer=window.setTimeout(title,1200)
+    headingTimer=window.setTimeout(()=>{headingTimer=0;title();update()},1200)
   }
   const wheel=$('.wheel')
   let angle=0, delta=0, moved=false
@@ -182,7 +193,7 @@ export function player(){
     if(event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
       ['Shift','Alt','Control','Meta','Tab'].includes(event.key)))return
     unlock.abort()
-    if((event.target as Element).closest('#play,#select,#list,#music .close'))return
+    if((event.target as Element).closest('#play,#select,#listen,#browser,#list,#music .close'))return
     if(audio.paused && !request && !audio.error)startPlayback()
   }
   for(const type of ['click','keydown']){

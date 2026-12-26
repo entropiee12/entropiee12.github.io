@@ -14,6 +14,7 @@ function stack(enabled:boolean){
   for(const win of frames){
     const bar=win.querySelector('header')!
     const label=win.id==='music'?'Music':'Terminal'
+    if(win.id==='music')bar.querySelector('span')!.textContent=enabled?'Music':'iPod Classic'
     if(win.id==='about')bar.querySelector('span')!.textContent=enabled?'Terminal':'Terminal — entropiee@home'
     bar.setAttribute('aria-label',enabled?label+' tab':'Move '+label+' with arrow keys')
     bar.querySelector('.zoom')!.setAttribute('aria-label',(enabled?'Restore ':'Zoom ')+label)
@@ -25,7 +26,7 @@ function stack(enabled:boolean){
 function stacked(){return $('main').classList.contains('stacked')}
 function activate(win:HTMLElement){
   focus(win)
-  win.querySelector<HTMLElement>(win.id==='about'?'#command':'#play')!.focus({preventScroll:true})
+  win.querySelector<HTMLElement>(win.id==='about'?'#command':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
 }
 function cycle(reverse=false){
   const open=frames.filter(w=>!w.hidden)
