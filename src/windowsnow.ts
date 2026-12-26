@@ -17,11 +17,17 @@ export function windowSnow(win:HTMLElement){
   let changed=true,moving=false,dx=0,dy=0,speed=0,vertical=0
   win.addEventListener('windowmove',()=>{moving=true;changed=true})
   const invalidate=()=>{changed=true}
-  new MutationObserver(invalidate).observe(win,{attributes:true,attributeFilter:['style','hidden','class']})
+  const mutations=new MutationObserver(invalidate)
+  mutations.observe(win,{attributes:true,attributeFilter:['style','hidden','class']})
   const observer=new ResizeObserver(invalidate)
   observer.observe(tab)
   observer.observe(win)
   addEventListener('resize',invalidate)
+  win.addEventListener('dispose',()=>{
+    mutations.disconnect()
+    observer.disconnect()
+    removeEventListener('resize',invalidate)
+  })
   function update(dt:number){
     dx=dy=0
     if(win.hidden || !dt){moving=false;speed=vertical=0}

@@ -19,25 +19,25 @@ const guide=[
 const usage:Record<string,string>={
   fetch:'Show profile',whoami:'Print username',about:'Read bio',music:'Open the iPod',tracks:'List the album',
   play:'play [1–11] · Resume or choose a song',pause:'Pause the song',next:'Next track',prev:'Previous track',
-  notes:'Open zov.txt in Notepad',snow:'Toggle snowfall',reset:'Arrange both windows',exit:'Close Terminal',ls:'List files',cat:'cat about.txt or cat tracks.txt',
+  notes:'Open zov.txt in Notepad',snow:'Toggle snowfall',reset:'Arrange windows',exit:'Close Terminal',ls:'List files',cat:'cat about.txt or cat tracks.txt',
   pwd:'Print folder',date:'Show local time',echo:'echo [text] · Print text',history:'List previous commands',clear:'Clear the screen',
   help:'help [command] · Show usage'
 }
 
-export function shell(){
-  const input=$<HTMLInputElement>('#command'), log=$('#history'), box=$('.shell')
+export function shell(win:HTMLElement){
+  const input=win.querySelector('input')!,log=win.querySelector<HTMLElement>('.history')!,box=win.querySelector<HTMLElement>('.shell')!
   const history:string[]=[]
   let cursor=0,draft=''
   const prompt='<b>entropiee</b>@home <i>~</i> $ '
   const info=()=>`<div class="profile">${freedomMark}<div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
   log.innerHTML='<div>'+prompt+'fetch</div>'+info()+'<div class="hint">Type <b>help</b> for commands.</div>'
   const welcome=log.innerHTML
-  $('#about').addEventListener('windowclose',()=>{
+  win.addEventListener('windowclose',()=>{
     history.length=cursor=0
     draft=input.value=''
     log.innerHTML=welcome
   })
-  $('label').innerHTML=prompt
+  win.querySelector('label')!.innerHTML=prompt
   box.addEventListener('click',()=>{if(!getSelection()?.toString())input.focus({preventScroll:true})})
   const output=(text:string)=>{
     const line=document.createElement('div')
@@ -107,12 +107,12 @@ export function shell(){
       case 'notes':return show('notes')
       case 'snow':$('#weather').click();return output('Snow '+($('#weather').getAttribute('aria-pressed')==='true'?'on':'off'))
       case 'reset':return $('#reset').click()
-      case 'exit':return show('about',false)
+      case 'exit':return show(win.id,false)
       case '':return
       default:return output(name+': command not found. Type help.')
     }
   }
-  $('form').onsubmit=e=>{
+  win.querySelector('form')!.onsubmit=e=>{
     e.preventDefault()
     const line=input.value.trim()
     const entry=document.createElement('div')

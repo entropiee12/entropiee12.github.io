@@ -49,7 +49,7 @@ header button{width:15px;height:15px;border:1px solid #56452e;background:linear-
 header button:active,nav button:active{box-shadow:inset 1px 1px 3px #0007}
 .zoom:after{content:'';position:absolute;inset:5px -1px -1px 5px;border:1px solid #56452e;background:#fffa}
 .shell{height:calc(100% - 29px);background:#211b16;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8a991 #32271e;border:5px ridge #ded4bd;padding:clamp(11px,1.45vw,22px);line-height:1.55;overflow-wrap:anywhere;cursor:text}
-#history{white-space:pre-wrap}
+.history{white-space:pre-wrap}
 b,.profile svg{color:#ffc46c}
 i{color:#d0c79d;font-style:normal}
 .profile{gap:19px;margin:16px 0;color:#d7c6ad}
@@ -57,9 +57,9 @@ i{color:#d0c79d;font-style:normal}
 h1{font:700 20px/1.4 monospace;color:#fff1da;margin:0 0 3px}
 .hint{color:#b9aa96;margin-bottom:10px}
 form{gap:8px;white-space:nowrap}
-#command{background:none;min-width:0;flex:1;border:none;outline:none;padding:0;caret-color:#ffca40}
-#command:placeholder-shown{background:linear-gradient(#ffcb75,#ffcb75) left center/8px 1em no-repeat}
-#command:focus{background:none}
+.command{background:none;min-width:0;flex:1;border:none;outline:none;padding:0;caret-color:#ffca40}
+.command:placeholder-shown{background:linear-gradient(#ffcb75,#ffcb75) left center/8px 1em no-repeat}
+.command:focus{background:none}
 .grip{position:absolute;bottom:0;right:0;width:23px;height:23px;cursor:nwse-resize;touch-action:none;background:repeating-linear-gradient(135deg,#605648 0 1px,#e0d6c3 2px 4px);clip-path:polygon(100% 0,100% 100%,0 100%)}
 .grip:hover,.grip:focus-visible{background:#ffcd4d}
 #music header{margin-left:9%;position:relative;z-index:1}

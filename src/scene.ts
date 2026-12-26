@@ -9,6 +9,12 @@ import { drifts } from './drifts'
 export function scene(){
   const banks=drifts()
   const surfaces=Array.from(document.querySelectorAll<HTMLElement>('main section'),windowSnow)
+  $('main').addEventListener('windowopen',event=>{
+    const win=event.target as HTMLElement
+    const surface=windowSnow(win)
+    surfaces.push(surface)
+    win.addEventListener('dispose',()=>surfaces.splice(surfaces.indexOf(surface),1),{once:true})
+  })
   function hitWindow(x:number,y:number,ny:number,mass:number,settling=false){
     for(const s of surfaces)if(s.land(x,y,ny,mass,settling))return true
     return false

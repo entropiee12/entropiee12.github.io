@@ -2,6 +2,8 @@ import { $ } from './dom'
 
 const clamp=(n:number,min:number,max:number)=>Math.max(Math.min(min,max),Math.min(n,max))
 const frames:HTMLElement[]=[]
+type App='about'|'notes'
+const appOf=(win:HTMLElement)=>win.dataset.app??win.id
 let top=1
 function stack(enabled:boolean){
   const main=$('main')
@@ -10,16 +12,17 @@ function stack(enabled:boolean){
   main.classList.toggle('stacked',enabled)
   const open=frames.filter(w=>!w.hidden)
   const width=Math.min(160,(main.clientWidth-12)/Math.max(1,open.length))
+  main.classList.toggle('compact',width<115)
   main.style.setProperty('--tab',width+'px')
   for(const win of frames){
     const bar=win.querySelector('header')!
     const label=labelOf(win)
     if(win.id==='music')bar.querySelector('span')!.textContent=enabled?'Music':'iPod Classic'
-    if(win.id==='about')bar.querySelector('span')!.textContent=enabled?'Terminal':'Terminal — entropiee@home'
+    if(appOf(win)==='about')bar.querySelector('span')!.textContent=enabled?label:label+' — entropiee@home'
     bar.setAttribute('aria-label',enabled?label+' tab':'Move '+label+' with arrow keys')
     bar.querySelector('.zoom')!.setAttribute('aria-label',(enabled?'Restore ':'Zoom ')+label)
     win.style.setProperty('--tab-left',Math.max(0,open.indexOf(win))*width+'px')
-    if(win.id==='notes')bar.querySelector('span')!.textContent=enabled?'Notes':win.dataset.file+' — Notepad'
+    if(appOf(win)==='notes')bar.querySelector('span')!.textContent=enabled?(win.dataset.app?win.dataset.file!:'Notes'):win.dataset.file+' — Notepad'
     win.classList.toggle('stack',enabled)
   }
   if(atPrompt)shell.scrollTop=shell.scrollHeight
@@ -28,7 +31,7 @@ function stacked(){return $('main').classList.contains('stacked')}
 function activate(win:HTMLElement){
   win.classList.remove('shade')
   focus(win)
-  win.querySelector<HTMLElement>(win.id==='about'?'#command':win.id==='notes'?'textarea':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
+  win.querySelector<HTMLElement>(appOf(win)==='about'?'.command':appOf(win)==='notes'?'textarea':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
 }
 function cycle(reverse=false){
   const open=frames.filter(w=>!w.hidden)
@@ -46,20 +49,21 @@ const names=['Desk','Studio','Quiet']
 const owner=new Map<HTMLElement,number>()
 const minimized=new Set<HTMLElement>()
 const zoomed=new Set<number>()
-const labelOf=(win:HTMLElement)=>win.id==='music'?'Music':win.id==='notes'?'Notepad':'Terminal'
-const dockTile=(win:HTMLElement)=>$('nav [data-toggle="'+win.id+'"]')
+const labelOf=(win:HTMLElement)=>win.getAttribute('aria-label')==='Music player'?'Music':win.getAttribute('aria-label')!
+const dockTile=(win:HTMLElement)=>$('nav [data-toggle="'+appOf(win)+'"]')
 function syncDock(){
   const icons=$('#icons')
   icons.replaceChildren()
-  for(const win of frames){
-    const tile=dockTile(win)
-    const desk=owner.get(win)
-    const state=desk===undefined?'closed':desk!==space?'away':minimized.has(win)?'mini':'open'
-    tile.dataset.state=state
-    tile.dataset.active=String(!win.hidden && win.classList.contains('focused'))
-    tile.setAttribute('aria-pressed',String(!win.hidden))
-    tile.title=labelOf(win)+(desk===undefined?'':' · '+names[desk])+(state==='mini'?' · Minimized':'')
-    if(state==='mini'){
+  for(const base of frames.slice(0,3)){
+    const tile=dockTile(base)
+    const group=frames.filter(w=>appOf(w)===base.id && owner.has(w))
+    const visible=group.filter(w=>!w.hidden)
+    tile.dataset.state=visible.length?'open':group.some(w=>owner.get(w)===space)?'mini':group.length?'away':'closed'
+    tile.dataset.active=String(visible.some(w=>w.classList.contains('focused')))
+    tile.setAttribute('aria-pressed',String(!!visible.length))
+    tile.title=labelOf(base)+(group.length>1?' · '+group.length+' windows':'')
+    for(const win of group){
+      if(owner.get(win)!==space || !minimized.has(win))continue
       const icon=document.createElement('button')
       icon.append(tile.querySelector('svg')!.cloneNode(true),win.dataset.file??labelOf(win))
       icon.setAttribute('aria-label','Restore '+labelOf(win)+' window')
@@ -118,6 +122,11 @@ export function show(id:string,open=true){
   }else{
     owner.delete(win)
     win.dispatchEvent(new Event('windowclose'))
+    if(win.dataset.app){
+      win.dispatchEvent(new Event('dispose'))
+      frames.splice(frames.indexOf(win),1)
+      win.remove()
+    }
   }
   refresh(open?win:undefined)
 }
@@ -158,7 +167,7 @@ function workspaces(){
     else switchSpace(n)
   })
 }
-export function desktop(){
+export function desktop(init:(win:HTMLElement)=>void){
   const main=$('main')
   frames.push($('#about'),$('#music'),$('#notes'))
   function place(win:HTMLElement,x:number,y:number,width:number,height:number){
@@ -187,9 +196,12 @@ export function desktop(){
     place(frames[1],narrow?(w-pod)/2:podX,(h-pod*1.6-29)*.53,pod,0)
     place(frames[2],narrow?10:Math.max(8,Math.min(w*.225,podX-noteWidth-28)),noteY,
       narrow?w-20:noteWidth,narrow?Math.min(h-40,378):Math.min(378,termY-gap-noteY))
+    for(const win of frames.slice(3)){
+      place(win,parseFloat(win.style.left),parseFloat(win.style.top),parseFloat(win.style.width),parseFloat(win.style.height))
+    }
     if(stacked())stack(true)
   }
-  for(const win of frames){
+  function mount(win:HTMLElement){
     const pod=win.id==='music'
     const name=labelOf(win)
     win.insertAdjacentHTML('afterbegin',`<header tabindex="0" aria-label="Move ${name} with arrow keys"><button class="close" aria-label="Close ${name}"></button><span>${pod?'iPod Classic':'Terminal — entropiee@home'}</span><button class="mini" aria-label="Minimize ${name}"></button><button class="zoom" aria-label="Zoom ${name}"></button></header>`)
@@ -275,6 +287,26 @@ export function desktop(){
       })
     }
   }
+  frames.forEach(mount)
+  const serial={about:1,notes:1}
+  function spawn(app:App){
+    const win=document.createElement('section')
+    win.id=app+'-'+(++serial[app])
+    win.dataset.app=app
+    win.hidden=true
+    win.setAttribute('aria-label',labelOf($('#'+app))+' '+serial[app])
+    main.append(win)
+    init(win)
+    frames.push(win)
+    mount(win)
+    const offset=((frames.length-4)%7)*26
+    const width=Math.min(main.clientWidth-20,app==='notes'?442:518)
+    const height=Math.min(main.clientHeight-20,app==='notes'?378:324)
+    place(win,(main.clientWidth-width)*.42+offset,(main.clientHeight-height)*.38+offset,width,height)
+    win.dispatchEvent(new Event('windowopen',{bubbles:true}))
+    show(win.id)
+    activate(win)
+  }
   layout()
   workspaces()
   function arrange(){
@@ -294,15 +326,19 @@ export function desktop(){
     const el=e.target as Element
     const id=el.closest<HTMLElement>('[data-toggle]')?.dataset.toggle
     if(id){
-      show(id)
-      if(matchMedia('(pointer:fine)').matches)activate($('#'+id))
+      const local=frames.filter(w=>appOf(w)===id && owner.get(w)===space)
+      const target=local.sort((a,b)=>Number(b.style.zIndex)-Number(a.style.zIndex))[0]??$('#'+id)
+      show(target.id)
+      if(matchMedia('(pointer:fine)').matches)activate(target)
     }
     $('aside').hidden=!(el.closest('#home') && $('aside').hidden)
     $('#home').setAttribute('aria-expanded',String(!$('aside').hidden))
   })
   $('#clear').onclick=()=>frames.filter(w=>!w.hidden).forEach(minimize)
   $('#reset').onclick=()=>{layout();arrange()}
-  windowMenus()
+  $('#newTerminal').onclick=()=>spawn('about')
+  $('#newNotepad').onclick=()=>spawn('notes')
+  windowMenus(spawn)
   const clock=$<HTMLTimeElement>('time')
   let timer=0
   let format=new Intl.DateTimeFormat(undefined,{timeStyle:'medium'})
@@ -325,7 +361,7 @@ export function desktop(){
   window.addEventListener('focus',tick)
 }
 
-function windowMenus(){
+function windowMenus(spawn:(app:App)=>void){
   const menu=document.createElement('div')
   menu.id='context'
   menu.hidden=true
@@ -336,7 +372,7 @@ function windowMenus(){
     menu.hidden=true
     if(restore)previous?.focus({preventScroll:true})
   }
-  function open(win:HTMLElement|null,x:number,y:number){
+  function open(win:HTMLElement|null,x:number,y:number,dock?:string){
     previous=document.activeElement as HTMLElement|null
     $('aside').hidden=true
     $('#home').setAttribute('aria-expanded','false')
@@ -352,8 +388,24 @@ function windowMenus(){
       button.onclick=()=>{dismiss();action()}
       menu.append(button)
     }
-    if(win){
+    function listWindows(app?:string){
+      let first=true
+      for(const w of frames){
+        const desk=owner.get(w)
+        if(desk===undefined || (app && appOf(w)!==app))continue
+        item((w.classList.contains('focused') && !w.hidden?'✓ ':'')+(w.dataset.file??labelOf(w)),
+          names[desk]+(minimized.has(w)?' · Mini':''),()=>{show(w.id);activate(w)},first)
+        first=false
+      }
+    }
+    if(dock){
+      if(dock==='notes' || dock==='about')item('New '+labelOf($('#'+dock)),'',()=>spawn(dock))
+      if(!owner.has($('#'+dock)))item('Open '+labelOf($('#'+dock)),'',()=>show(dock))
+      listWindows(dock)
+    }else if(win){
       focus(win)
+      const app=appOf(win)
+      if(app==='about'||app==='notes')item('New '+labelOf($('#'+app)),'',()=>spawn(app))
       item(stacked()?'Restore':'Maximize','Ctrl ↵',()=>toggleStack(win))
       if(!stacked())item(win.classList.contains('shade')?'Unroll':'Roll up','Middle click',()=>shade(win))
       item('Minimize','',()=>minimize(win))
@@ -363,14 +415,22 @@ function windowMenus(){
       if(frames.some(w=>w!==win && !w.hidden))item('Switch window','F6',()=>cycle())
       item('Close','',()=>win.querySelector<HTMLElement>('.close')!.click(),true)
     }else{
-      names.forEach((name,i)=>item((i===space?'✓ ':'')+name,'Alt '+(i+1),()=>switchSpace(i)))
-      item('Terminal','',()=>show('about'))
+      item('New Terminal','',()=>spawn('about'))
+      item('New Notepad','',()=>spawn('notes'))
       item('iPod Classic','',()=>show('music'))
-      item('Notepad','',()=>show('notes'))
+      if(!owner.has($('#about')))item('Open Terminal','',()=>show('about'))
+      if(!owner.has($('#notes')))item('Open Notepad','',()=>show('notes'))
+      names.forEach((name,i)=>item((i===space?'✓ ':'')+name,'Alt '+(i+1),()=>switchSpace(i),i===0))
+      if(frames.some(w=>owner.get(w)===space && minimized.has(w)))item('Restore minimized','',()=>{
+        for(const w of frames)if(owner.get(w)===space)minimized.delete(w)
+        refresh()
+      })
       item('Arrange windows','',()=>$('#reset').click(),true)
       item('Show wallpaper','',()=>$('#clear').click())
       item($('#weather').getAttribute('aria-pressed')==='true'?'Stop snow':'Start snow','',()=>$('#weather').click(),true)
+      listWindows()
     }
+    menu.scrollTop=0
     menu.hidden=false
     menu.style.left=clamp(x,4,innerWidth-menu.offsetWidth-4)+'px'
     menu.style.top=clamp(y,4,innerHeight-menu.offsetHeight-4)+'px'
@@ -398,7 +458,9 @@ function windowMenus(){
   document.addEventListener('contextmenu',e=>{
     cancelHold()
     const el=e.target as Element
-    if(el.closest('input,textarea,a,nav,aside,#clip,#spaces,#icons') || (el.closest('.shell') && getSelection()?.toString()))return
+    const dock=el.closest<HTMLElement>('nav [data-toggle]')?.dataset.toggle
+    if(dock){e.preventDefault();open(null,e.clientX,e.clientY,dock);return}
+    if(el.closest('input,textarea,select,a,nav,aside,#clip,#spaces,#icons') || (el.closest('.shell') && getSelection()?.toString()))return
     e.preventDefault()
     open(el.closest('section'),e.clientX,e.clientY)
   })
@@ -406,7 +468,8 @@ function windowMenus(){
   window.addEventListener('blur',()=>dismiss())
   window.addEventListener('resize',()=>dismiss())
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && !$('#searchNote').hidden && $('#notes').classList.contains('focused')){ $('#endSearch').click();return }
+    const search=document.querySelector<HTMLElement>('section.focused .searchNote:not([hidden])')
+    if(e.key==='Escape' && menu.hidden && search){search.querySelector<HTMLElement>('.endSearch')!.click();return}
     if(!menu.hidden){
       if(e.key==='Escape'){e.preventDefault();dismiss(true);return}
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){

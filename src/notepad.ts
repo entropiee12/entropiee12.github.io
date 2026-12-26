@@ -1,4 +1,3 @@
-import { $ } from './dom'
 
 const original=`Zov — a systems programming language
 
@@ -20,41 +19,44 @@ export const noteIcon=`<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#493b
 <path d="M12 2v7m6-7v7m6-7v7m6-7v7" stroke-width="3"/>
 <path fill="#ffb735" d="m22 38 2-8 16-19 5 4-16 20z"/><path fill="#fff1d4" d="m22 38 2-8 5 5z"/></svg>`
 
-export function notepad(){
-  const win=$('#notes')
+const base='zov.txt',key='entropiee.notes.v1'
+const notes=new Map<string,string>([[base,original]])
+let stored=true
+try{
+  const old=localStorage.getItem('entropiee.zov.txt')
+  if(old!==null)notes.set(base,old)
+  for(const [id,text] of JSON.parse(localStorage.getItem(key)??'[]')){
+    if(typeof id==='string' && typeof text==='string')notes.set(id,text)
+  }
+}catch{stored=false}
+const updates=new Set<()=>void>()
+
+export function notepad(win:HTMLElement){
+  const $=<T extends HTMLElement=HTMLElement>(selector:string)=>win.querySelector<T>(selector)!
   win.innerHTML=`<div class="paper">
     <div class="tools">
-      <select id="documents" aria-label="Switch document"></select>
-      <button id="newNote">New</button><button id="openNote">Open…</button>
-      <input hidden type="file" id="fileNote" accept="text/*,.md,.zov,.json,.ts,.c,.h">
-      <button id="downloadNote">Save as…</button><button id="findNote">Find</button>
+      <select class="documents" aria-label="Switch document"></select>
+      <button class="newNote">New</button><button class="openNote">Open…</button>
+      <input hidden type="file" class="fileNote" accept="text/*,.md,.zov,.json,.ts,.c,.h">
+      <button class="downloadNote">Save as…</button><button class="findNote">Find</button>
     </div>
     <div class="editor">
-      <div id="searchNote" hidden><input type="search" aria-label="Find in note" placeholder="Find in note">
-      <span></span><button id="nextMatch">Next</button><button id="endSearch" aria-label="Close find">×</button></div>
-      <textarea spellcheck="false" aria-label="Edit zov.txt"></textarea>
+      <div class="searchNote" hidden><input type="search" aria-label="Find in note" placeholder="Find in note">
+      <span></span><button class="nextMatch">Next</button><button class="endSearch" aria-label="Close find">×</button></div>
+      <div class="sheet"><textarea spellcheck="false" aria-label="Edit zov.txt"></textarea></div>
     </div>
-    <div class="noteStatus"><span id="saved"></span>
+    <div class="noteStatus"><span class="saved"></span>
       <a href="https://github.com/entropiee12/zov" target="_blank" rel="noopener">Source ↗</a>
       <a href="https://zov-lang.pages.dev/" target="_blank" rel="noopener">Docs ↗</a>
-      <button id="resetNote">Reset</button><span id="cursor"></span></div>
+      <button class="resetNote">Reset</button><span class="cursor"></span></div>
   </div>`
-  const edit=$<HTMLTextAreaElement>('#notes textarea'),status=$('#saved')
-  const docs=$<HTMLSelectElement>('#documents'),file=$<HTMLInputElement>('#fileNote')
-  const search=$('#searchNote'),query=$<HTMLInputElement>('#searchNote input')
-  const base='zov.txt',key='entropiee.notes.v1'
-  const notes=new Map<string,string>([[base,original]])
-  let name=base,stored=true
-  try{
-    const old=localStorage.getItem('entropiee.zov.txt')
-    if(old!==null)notes.set(base,old)
-    for(const [id,text] of JSON.parse(localStorage.getItem(key)??'[]')){
-      if(typeof id==='string' && typeof text==='string')notes.set(id,text)
-    }
-  }catch{stored=false}
+  const edit=$<HTMLTextAreaElement>('textarea'),status=$('.saved')
+  const docs=$<HTMLSelectElement>('.documents'),file=$<HTMLInputElement>('.fileNote')
+  const search=$('.searchNote'),query=$<HTMLInputElement>('.searchNote input')
+  let name=base
   function cursor(){
     const before=edit.value.slice(0,edit.selectionStart)
-    $('#cursor').textContent='Ln '+before.split('\n').length+', Col '+(before.length-before.lastIndexOf('\n'))
+    $('.cursor').textContent='Ln '+before.split('\n').length+', Col '+(before.length-before.lastIndexOf('\n'))
   }
   function save(){
     notes.set(name,edit.value)
@@ -62,12 +64,38 @@ export function notepad(){
     catch{stored=false}
     status.textContent=stored?'Saved locally':'Session only'
     cursor()
+    for(const update of updates)if(update!==sync)update()
   }
-  function lines(){
-    edit.style.backgroundPositionY=(9-edit.scrollTop%22)+'px'
+  function sync(){
+    if(!notes.has(name))return open(base)
+    if(edit.value!==notes.get(name)){
+      edit.value=notes.get(name)!
+      fitText()
+      cursor()
+    }
+    if(docs.length!==notes.size || [...notes.keys()].some((id,i)=>docs.options[i].value!==id)){
+      docs.replaceChildren(...Array.from(notes.keys(),n=>new Option(n,n)))
+      docs.value=name
+    }
   }
-  edit.onscroll=lines
-  edit.oninput=save
+  updates.add(sync)
+  win.addEventListener('dispose',()=>updates.delete(sync))
+  // Scroll the entire ruled sheet so the browser moves ink and paper together.
+  const sheet=$('.sheet')
+  const nativeSizing=CSS.supports('field-sizing','content')
+  function fitText(){
+    if(nativeSizing || !sheet.clientWidth)return
+    const top=sheet.scrollTop
+    edit.style.height='auto'
+    edit.style.height=edit.scrollHeight+'px'
+    sheet.scrollTop=top
+  }
+  if(!nativeSizing){
+    const observer=new ResizeObserver(fitText)
+    observer.observe(sheet)
+    win.addEventListener('dispose',()=>observer.disconnect())
+  }
+  edit.oninput=()=>{fitText();save()}
   edit.addEventListener('selectionchange',cursor)
   function open(id:string){
     name=id
@@ -79,11 +107,11 @@ export function notepad(){
     edit.setAttribute('aria-label','Edit '+id)
     edit.value=notes.get(id)!
     edit.setSelectionRange(0,0)
-    edit.scrollTop=0
-    lines()
     search.hidden=true
+    fitText()
+    sheet.scrollTop=0
     for(const link of win.querySelectorAll<HTMLElement>('.noteStatus a'))link.hidden=id!==base
-    $('#resetNote').textContent=id===base?'Reset':'Delete'
+    $('.resetNote').textContent=id===base?'Reset':'Delete'
     status.textContent=!stored?'Session only':id===base && edit.value===original?'zov.txt':'Saved locally'
     cursor()
   }
@@ -97,8 +125,8 @@ export function notepad(){
     edit.focus()
   }
   docs.onchange=()=>open(docs.value)
-  $('#newNote').onclick=()=>create('Untitled.txt','')
-  $('#openNote').onclick=()=>file.click()
+  $('.newNote').onclick=()=>create('Untitled.txt','')
+  $('.openNote').onclick=()=>file.click()
   file.onchange=async()=>{
     const selected=file.files?.[0]
     file.value=''
@@ -110,7 +138,7 @@ export function notepad(){
       create(selected.name,text)
     }catch{alert('Could not read this file.')}
   }
-  $('#resetNote').onclick=()=>{
+  $('.resetNote').onclick=()=>{
     if(name===base){
       if(edit.value!==original && !confirm('Replace your edits with the original Zov note?'))return
       notes.set(base,original)
@@ -121,7 +149,7 @@ export function notepad(){
     open(base)
     save()
   }
-  $('#downloadNote').onclick=()=>{
+  $('.downloadNote').onclick=()=>{
     const id=prompt('Save a copy as',name)?.trim()
     if(!id)return
     if(id!==name && !notes.has(id)){
@@ -136,9 +164,9 @@ export function notepad(){
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
-  $('#findNote').onclick=()=>{
+  $('.findNote').onclick=()=>{
     search.hidden=false
-    $('#searchNote span').textContent=''
+    $('.searchNote span').textContent=''
     query.focus()
     query.select()
   }
@@ -147,19 +175,20 @@ export function notepad(){
     const text=edit.value.toLowerCase(),needle=query.value.toLowerCase()
     let i=text.indexOf(needle,edit.selectionEnd)
     if(i<0)i=text.indexOf(needle)
-    $('#searchNote span').textContent=i<0?'No match':''
+    $('.searchNote span').textContent=i<0?'No match':''
     if(i<0)return
     edit.focus()
     edit.setSelectionRange(i,i+needle.length)
     cursor()
   }
-  $('#nextMatch').onclick=find
+  $('.nextMatch').onclick=find
   query.onkeydown=e=>{if(e.key==='Enter')find()}
-  $('#endSearch').onclick=()=>{search.hidden=true;edit.focus()}
+  $('.endSearch').onclick=()=>{search.hidden=true;edit.focus()}
   win.onkeydown=e=>{
     if(!(e.ctrlKey || e.metaKey))return
-    const button=({s:'#downloadNote',o:'#openNote',f:'#findNote'} as Record<string,string>)[e.key.toLowerCase()]
+    const button=({s:'.downloadNote',o:'.openNote',f:'.findNote'} as Record<string,string>)[e.key.toLowerCase()]
     if(button){e.preventDefault();$(button).click()}
   }
-  open(base)
+  if(win.dataset.app)create('Untitled.txt','')
+  else open(base)
 }

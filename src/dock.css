@@ -61,20 +61,21 @@ nav [data-toggle]{position:relative}
 .paper .tools,.noteStatus{display:flex;align-items:center}
 .paper .tools>*{padding:7px 9px}
 .paper .tools>*:hover{background:#ffcf52}
-#documents{flex:1;min-width:0;background:#f8efd9;color:inherit;font:inherit;border:1px inset #bcb19a;padding:3px;margin:2px}
+.documents{flex:1;min-width:0;background:#f8efd9;color:inherit;font:inherit;border:1px inset #bcb19a;padding:3px;margin:2px}
 .editor{min-height:0;display:flex;flex-direction:column}
-.editor textarea{flex:1;background-size:100% 22px}
-#searchNote:not([hidden]){display:flex;gap:6px;align-items:center;padding:3px}
-#searchNote input{flex:1;min-width:0}
-#searchNote button,.noteStatus button{padding:2px 5px}
-.noteStatus a:hover,.noteStatus button:hover,#searchNote button:hover{background:#ffcf52}
+.sheet{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border:1px inset #c5b8a4;background:#fff8d9;--leading:22px;--inset:9px}
+.sheet:focus-within{outline:2px solid #ae6825;outline-offset:-2px}
+.searchNote:not([hidden]){display:flex;gap:6px;align-items:center;padding:3px}
+.searchNote input{flex:1;min-width:0}
+.searchNote button,.noteStatus button{padding:2px 5px}
+.noteStatus a:hover,.noteStatus button:hover,.searchNote button:hover{background:#ffcf52}
 .paper{container-type:inline-size}
 @container (max-width:365px){
  .paper .tools button{padding:7px 5px}
  .paper .noteStatus{font-size:11px;padding-left:3px;padding-right:17px}
 }
 @container (max-width:315px){.noteStatus a{display:none}}
-.paper textarea{display:block;resize:none;width:100%;min-height:0;border:1px inset #c5b8a4;padding:9px 12px;color:#362b1e;caret-color:#8e471c;background:repeating-linear-gradient(#fff8d9 0 21px,#dfdbc6 21px 22px) 0 9px scroll;font:14px/22px monospace;outline-offset:-2px}
+.paper textarea{display:block;field-sizing:content;resize:none;width:100%;min-height:100%;overflow:hidden;border:0;padding:var(--inset) 12px;color:#362b1e;caret-color:#8e471c;background:repeating-linear-gradient(transparent 0 calc(var(--leading) - 1px),#dfdbc6 calc(var(--leading) - 1px) var(--leading)) 0 var(--inset);font:14px/var(--leading) monospace;outline:none}
 .noteStatus{justify-content:space-between;padding:4px 24px 4px 8px;font-size:12px}
 .shade .paper,.stacked section:not(.focused)>.paper{display:none}
 .stacked section header,.stacked #music header{margin-left:var(--tab-left)}
@@ -83,3 +84,11 @@ nav [data-toggle]{position:relative}
  .stacked header .mini{display:none}
  .paper textarea{font-size:16px}
 }
+
+#context button{max-width:min(310px,95vw);overflow-wrap:anywhere}
+#context kbd{white-space:nowrap}
+.stacked.compact header{gap:3px;padding:0 3px}
+.stacked.compact header .mini,.stacked.compact section:not(.focused) header button{display:none}
+.stacked.compact header span{min-width:0}
+.stacked.compact section:not(.focused) header span{margin:auto}
+aside:not([hidden]){max-height:calc(100dvh - 64px);overflow:auto}
