@@ -1,9 +1,14 @@
 import { $ } from './dom'
 
+import { windowSnow } from './windowsnow'
+import { wind } from './wind'
 import { drifts } from './drifts'
 
 export function scene(){
   const banks=drifts()
+  const surfaces=[$('#about'),$('#music')].map(windowSnow)
+  const breeze=wind()
+  let stamp=-1,pointer=-1,vx=0,vy=0
   let ready=false
   let floor=new Float32Array(0)
   const canvas=$<HTMLCanvasElement>('#flakes'), ctx=canvas.getContext('2d')!
@@ -27,13 +32,26 @@ export function scene(){
   resize()
   addEventListener('resize',resize)
   function gust(e:PointerEvent){
+    const elapsed=e.timeStamp-stamp
+    if(snow && pointer===e.pointerId && e.type==='pointermove' && elapsed>=0 && elapsed<180){
+      const dx=e.clientX-x,dy=e.clientY-y
+      const factor=Math.min(1000/Math.max(4,elapsed),1600/Math.max(1,Math.hypot(dx,dy)))
+      vx=dx*factor;vy=dy*factor
+      breeze.sweep(x,y,e.clientX,e.clientY,elapsed)
+      banks.brush(breeze.lift)
+      for(const surface of surfaces)surface.brush(breeze.lift)
+      floor.forEach((height,i)=>{floor[i]-=breeze.lift(i*3,innerHeight-height,height)})
+    }
+    stamp=e.timeStamp;pointer=e.pointerId
     x=e.clientX;y=e.clientY
     if(!reduced){tx=x/innerWidth-.5;ty=y/innerHeight-.5}
   }
   addEventListener('pointermove',gust)
   addEventListener('pointerdown',gust)
-  const reset=()=>{x=y=-500;tx=ty=0}
+  const reset=()=>{x=y=-500;tx=ty=vx=vy=0;pointer=-1}
   document.addEventListener('pointerleave',reset)
+  addEventListener('pointercancel',reset)
+  addEventListener('blur',reset)
   addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')reset()})
   weather.setAttribute('aria-pressed',String(snow))
   weather.onclick=()=>{snow=!snow;weather.setAttribute('aria-pressed',String(snow))}
@@ -53,7 +71,14 @@ export function scene(){
     }
     const w=innerWidth,h=innerHeight
     ctx.clearRect(0,0,w,h)
+    breeze.paint(dt,snow)
+    for(const surface of surfaces){
+      surface.update()
+      surface.paint(snow)
+    }
     if(!snow)return
+    vx*=Math.exp(-dt*9);vy*=Math.exp(-dt*9)
+    const speed=Math.min(1,Math.hypot(vx,vy)/1250)
     banks.paint(ctx)
     ctx.beginPath()
     ctx.moveTo(0,h)
@@ -65,14 +90,17 @@ export function scene(){
     for(let i=0;i<Math.min(750,130+w*h/2150);i++){
       const p=flakes[i],z=p.z
       const ax=p.u*w-x,ay=p.v*h-y,d=Math.hypot(ax,ay)
-      const push=Math.max(0,1-d/125)*dt*20*(.5+z)
-      p.dx=(p.dx+ax*push)*Math.exp(-dt*3)
-      p.dy=(p.dy+ay*push)*Math.exp(-dt*3)
+      const push=Math.max(0,1-d/(25+speed*105))*dt*(.5+z)
+      p.dx=(p.dx+(ax*(4+speed*16)+vx*3)*push)*Math.exp(-dt*3)
+      p.dy=(p.dy+(ay*(4+speed*16)+vy*3)*push)*Math.exp(-dt*3)
       const oldX=p.u*w,oldY=p.v*h
       p.u=(1+p.u+dt*(p.dx+10+z*19+Math.sin(t*.0007+i)*24)/w)%1
       p.v=(1+p.v+dt*(p.dy+16+z*76)/h)%1
       const nx=p.u*w,ny=p.v*h,j=Math.floor(nx/3)
-      if(z<.82 && ny>oldY && Math.abs(nx-oldX)<20 && banks.land(oldX,oldY,nx,ny,1.1+z*2)){
+      if(ny>oldY && Math.abs(nx-oldX)<24 && (
+        (z>.16 && surfaces.some(surface=>surface.land(nx,oldY,ny,1.8+z*2))) ||
+        (z<.82 && banks.land(oldX,oldY,nx,ny,1.1+z*2))
+      )){
         p.v=0;p.u=rand();p.dx=p.dy=0
         continue
       }

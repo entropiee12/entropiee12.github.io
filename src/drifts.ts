@@ -1,3 +1,4 @@
+import type { Lift } from './wind'
 // Endpoints in the original 1672 x 940 tower image, ordered left to right.
 const edges=[
   [1,342,94,215],[94,215,183,171],[184,172,377,84],[378,82,478,35],
@@ -56,21 +57,22 @@ export function drifts(){
     }
     return false
   }
+  function brush(lift:Lift){
+    for(const {points} of banks)for(const p of points){
+      const depth=p.height*scale
+      p.height-=lift(p.x,p.y-depth,depth)/scale
+    }
+  }
   function paint(ctx:CanvasRenderingContext2D){
     ctx.globalAlpha=.88
     for(const {points} of banks){
       ctx.beginPath()
       for(const p of points)ctx.lineTo(p.x,p.y-p.height*scale)
-      for(let i=points.length-1;i>=0;i--)ctx.lineTo(points[i].x,points[i].y+1.2*scale)
+      for(let i=points.length-1;i>=0;i--)ctx.lineTo(points[i].x,points[i].y)
       ctx.closePath()
       ctx.fillStyle='#f5dfc7'
       ctx.fill()
-      ctx.beginPath()
-      for(const p of points)ctx.lineTo(p.x,p.y+scale)
-      ctx.lineWidth=scale
-      ctx.strokeStyle='#675447aa'
-      ctx.stroke()
     }
   }
-  return {project,paint,land}
+  return {project,paint,land,brush}
 }

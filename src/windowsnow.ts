@@ -1,0 +1,82 @@
+import type { Lift } from './wind'
+
+// Each window owns its own snow layer, so the desktop's stacking order,
+// dragging, minimizing and resizing also apply to the snow.
+export function windowSnow(win:HTMLElement){
+  const tab=win.querySelector('header')!
+  const pod=win.id==='music'
+  const layer=document.createElement('canvas')
+  layer.setAttribute('aria-hidden','true')
+  layer.style.cssText='position:absolute;left:0;top:-18px;width:100%;height:54px;pointer-events:none;z-index:3'
+  win.append(layer)
+  const ctx=layer.getContext('2d')!
+  const strips=[0,1,2].map(()=>({start:0,end:0,base:0,heights:new Float32Array(0)}))
+  let x=0,y=0,lastWidth=0,lastTab=0,lastDpr=0,dirty=true
+  function update(){
+    if(win.hidden)return
+    const rect=win.getBoundingClientRect(),bar=tab.getBoundingClientRect()
+    x=rect.left;y=rect.top
+    const w=rect.width,dpr=Math.min(devicePixelRatio,2)
+    if(lastWidth===w && lastTab===bar.width && lastDpr===dpr)return
+    lastWidth=w;lastTab=bar.width;lastDpr=dpr
+    layer.width=Math.round(w*dpr)
+    layer.height=54*dpr
+    ctx.setTransform(dpr,0,0,dpr,0,18*dpr)
+    function fit(index:number,start:number,end:number,base:number){
+      const s=strips[index],old=s.heights
+      const n=Math.max(0,Math.ceil((end-start)/3))
+      s.start=start;s.end=end;s.base=base
+      s.heights=Float32Array.from({length:n},(_,i)=>old[Math.round(i*(old.length-1)/Math.max(1,n-1))]??(1.5+Math.random()*1.7))
+    }
+    const left=bar.left-x,right=bar.right-x
+    fit(0,left+4,right-4,1)
+    fit(1,pod?w*.09:0,left,bar.height+1)
+    fit(2,right,w-(pod?w*.09:1),bar.height+1)
+    dirty=true
+  }
+  function land(px:number,py:number,ny:number,size:number){
+    if(win.hidden || px<x || px>x+lastWidth || py>y+31 || ny<y-16)return false
+    for(const {start,end,base,heights} of strips){
+      if(px<x+start || px>=x+end || !heights.length)continue
+      const i=Math.floor((px-x-start)/(end-start)*heights.length)
+      const top=y+base-heights[i]
+      if(py>top || ny<top)continue
+      for(let j=Math.max(0,i-4);j<=Math.min(heights.length-1,i+4);j++){
+        heights[j]+=size*(1-Math.abs(i-j)/5)*(1-heights[j]/13)
+      }
+      dirty=true
+      return true
+    }
+    return false
+  }
+  function brush(lift:Lift){
+    if(win.hidden)return
+    for(const {start,end,base,heights} of strips){
+      heights.forEach((h,i)=>{
+        const removed=lift(x+start+(end-start)*i/Math.max(1,heights.length-1),y+base-h,h)
+        if(removed){heights[i]-=removed;dirty=true}
+      })
+    }
+  }
+  function paint(enabled:boolean){
+    layer.hidden=!enabled
+    if(!enabled || win.hidden || !dirty)return
+    dirty=false
+    ctx.clearRect(0,-18,lastWidth,54)
+    for(const {start,end,base,heights} of strips){
+      if(heights.length<2)continue
+      const step=(end-start)/(heights.length-1)
+      const fill=ctx.createLinearGradient(0,base-6,0,base)
+      fill.addColorStop(0,'#fff9ee')
+      fill.addColorStop(1,'#e0ceba')
+      ctx.beginPath()
+      ctx.moveTo(start,base)
+      heights.forEach((h,i)=>ctx.lineTo(start+i*step,base-h*Math.min(1,(i+1)/3,(heights.length-i)/3)))
+      ctx.lineTo(end,base)
+      ctx.closePath()
+      ctx.fillStyle=fill
+      ctx.fill()
+    }
+  }
+  return {update,land,brush,paint}
+}
