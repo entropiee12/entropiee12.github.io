@@ -9,16 +9,17 @@ function stack(enabled:boolean){
   const atPrompt=shell.clientHeight>0 && shell.scrollHeight-shell.scrollTop-shell.clientHeight<3
   main.classList.toggle('stacked',enabled)
   const open=frames.filter(w=>!w.hidden)
-  const width=Math.min(160,(main.clientWidth-12)/2)
+  const width=Math.min(160,(main.clientWidth-12)/Math.max(1,open.length))
   main.style.setProperty('--tab',width+'px')
   for(const win of frames){
     const bar=win.querySelector('header')!
-    const label=win.id==='music'?'Music':'Terminal'
+    const label=labelOf(win)
     if(win.id==='music')bar.querySelector('span')!.textContent=enabled?'Music':'iPod Classic'
     if(win.id==='about')bar.querySelector('span')!.textContent=enabled?'Terminal':'Terminal — entropiee@home'
     bar.setAttribute('aria-label',enabled?label+' tab':'Move '+label+' with arrow keys')
     bar.querySelector('.zoom')!.setAttribute('aria-label',(enabled?'Restore ':'Zoom ')+label)
-    win.classList.toggle('second',enabled && open.indexOf(win)===1)
+    win.style.setProperty('--tab-left',Math.max(0,open.indexOf(win))*width+'px')
+    if(win.id==='notes')bar.querySelector('span')!.textContent=enabled?'Notes':'zov.txt — Notepad'
     win.classList.toggle('stack',enabled)
   }
   if(atPrompt)shell.scrollTop=shell.scrollHeight
@@ -27,7 +28,7 @@ function stacked(){return $('main').classList.contains('stacked')}
 function activate(win:HTMLElement){
   win.classList.remove('shade')
   focus(win)
-  win.querySelector<HTMLElement>(win.id==='about'?'#command':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
+  win.querySelector<HTMLElement>(win.id==='about'?'#command':win.id==='notes'?'textarea':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
 }
 function cycle(reverse=false){
   const open=frames.filter(w=>!w.hidden)
@@ -45,7 +46,7 @@ const names=['Desk','Studio','Quiet']
 const owner=new Map<HTMLElement,number>()
 const minimized=new Set<HTMLElement>()
 const zoomed=new Set<number>()
-const labelOf=(win:HTMLElement)=>win.id==='music'?'Music':'Terminal'
+const labelOf=(win:HTMLElement)=>win.id==='music'?'Music':win.id==='notes'?'Notepad':'Terminal'
 const dockTile=(win:HTMLElement)=>$('nav [data-toggle="'+win.id+'"]')
 function syncDock(){
   const icons=$('#icons')
@@ -60,7 +61,7 @@ function syncDock(){
     tile.title=labelOf(win)+(desk===undefined?'':' · '+names[desk])+(state==='mini'?' · Minimized':'')
     if(state==='mini'){
       const icon=document.createElement('button')
-      icon.append(tile.querySelector('svg')!.cloneNode(true),labelOf(win))
+      icon.append(tile.querySelector('svg')!.cloneNode(true),win.id==='notes'?'zov.txt':labelOf(win))
       icon.setAttribute('aria-label','Restore '+labelOf(win)+' window')
       icon.onclick=()=>show(win.id)
       icons.append(icon)
@@ -159,12 +160,16 @@ function workspaces(){
 }
 export function desktop(){
   const main=$('main')
-  frames.push($('#about'),$('#music'))
+  frames.push($('#about'),$('#music'),$('#notes'))
   function place(win:HTMLElement,x:number,y:number,width:number,height:number){
     const pod=win.id==='music', w=main.clientWidth,h=main.clientHeight
     width=clamp(width,pod?196:280,Math.min(w-12,pod?(h-42)/1.6:w))
     height=pod?Math.ceil(width*1.6)+29:clamp(height,160,h-12)
     Object.assign(win.style,{left:clamp(x,6,w-width-6)+'px',top:clamp(y,6,h-height-6)+'px',width:width+'px',height:height+'px'})
+  }
+  function move(win:HTMLElement,x:number,y:number,w:number,h:number){
+    place(win,x,y,w,h)
+    win.dispatchEvent(new Event('windowmove'))
   }
   function layout(){
     const w=main.clientWidth,h=main.clientHeight
@@ -176,11 +181,12 @@ export function desktop(){
     const y=narrow?Math.max(8,(h-termHeight-pod*1.6-48)/2):(h-termHeight)*.57
     place(frames[0],narrow?(w-width)/2:w*.08,y,width,termHeight)
     place(frames[1],narrow?(w-pod)/2:w*.75-pod/2,narrow?y+termHeight+15:(h-pod*1.6-29)*.46,pod,0)
+    place(frames[2],narrow?10:w*.27,narrow?24:h*.13,Math.min(w-20,442),Math.min(h-40,378))
     if(stacked())stack(true)
   }
   for(const win of frames){
     const pod=win.id==='music'
-    const name=pod?'Music':'Terminal'
+    const name=labelOf(win)
     win.insertAdjacentHTML('afterbegin',`<header tabindex="0" aria-label="Move ${name} with arrow keys"><button class="close" aria-label="Close ${name}"></button><span>${pod?'iPod Classic':'Terminal — entropiee@home'}</span><button class="mini" aria-label="Minimize ${name}"></button><button class="zoom" aria-label="Zoom ${name}"></button></header>`)
     win.insertAdjacentHTML('beforeend',`<button class="grip" aria-label="Resize ${name} with arrow keys"></button>`)
     win.onpointerdown=()=>focus(win)
@@ -207,7 +213,7 @@ export function desktop(){
         if(resize){
           const dw=pod && Math.abs(dy)>Math.abs(dx)*1.6?dy/1.6:dx
           place(win,x,y,Math.min(w+dw,main.clientWidth-x-6,pod?(main.clientHeight-y-36)/1.6:Infinity),Math.min(h+dy,main.clientHeight-y-6))
-        }else place(win,x+dx,y+dy,w,h)
+        }else move(win,x+dx,y+dy,w,h)
       }
       handle.onpointerdown=e=>{
         if(e.button!==0 || (handle===bar && (e.target as Element).closest('button')))return
@@ -259,13 +265,15 @@ export function desktop(){
         if(stacked() || (e.target as Element).closest('.wheel,.lcd,button,input,a'))return
         const [x,y,w,h]=rect()
         body.setPointerCapture(e.pointerId)
-        body.onpointermove=ev=>{if(body.hasPointerCapture(ev.pointerId))place(win,x+ev.clientX-e.clientX,y+ev.clientY-e.clientY,w,h)}
+        body.onpointermove=ev=>{if(body.hasPointerCapture(ev.pointerId))move(win,x+ev.clientX-e.clientX,y+ev.clientY-e.clientY,w,h)}
         body.onlostpointercapture=()=>body.onpointermove=null
       })
     }
   }
   layout()
   workspaces()
+  owner.set($('#notes'),space)
+  minimized.add($('#notes'))
   show('music');show('about')
   addEventListener('resize',layout)
   document.addEventListener('click',e=>{
@@ -279,7 +287,7 @@ export function desktop(){
     $('#home').setAttribute('aria-expanded',String(!$('aside').hidden))
   })
   $('#clear').onclick=()=>frames.filter(w=>!w.hidden).forEach(minimize)
-  $('#reset').onclick=()=>{zoomed.clear();owner.clear();layout();show('music');show('about')}
+  $('#reset').onclick=()=>{zoomed.clear();owner.clear();layout();show('notes');show('music');show('about')}
   windowMenus()
   const clock=$<HTMLTimeElement>('time')
   let timer=0
@@ -344,6 +352,7 @@ function windowMenus(){
       names.forEach((name,i)=>item((i===space?'✓ ':'')+name,'Alt '+(i+1),()=>switchSpace(i)))
       item('Terminal','',()=>show('about'))
       item('iPod Classic','',()=>show('music'))
+      item('Notepad','',()=>show('notes'))
       item('Arrange windows','',()=>$('#reset').click(),true)
       item('Show wallpaper','',()=>$('#clear').click())
       item($('#weather').getAttribute('aria-pressed')==='true'?'Stop snow':'Start snow','',()=>$('#weather').click(),true)
@@ -375,7 +384,7 @@ function windowMenus(){
   document.addEventListener('contextmenu',e=>{
     cancelHold()
     const el=e.target as Element
-    if(el.closest('input,a,nav,aside,#clip,#spaces,#icons') || (el.closest('.shell') && getSelection()?.toString()))return
+    if(el.closest('input,textarea,a,nav,aside,#clip,#spaces,#icons') || (el.closest('.shell') && getSelection()?.toString()))return
     e.preventDefault()
     open(el.closest('section'),e.clientX,e.clientY)
   })

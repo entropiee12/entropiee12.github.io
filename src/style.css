@@ -97,7 +97,6 @@ aside button{display:block;width:100%;padding:8px 13px;text-align:left}
 /* Keep the real title bars in the stack so their controls and snow move together. */
 .stacked section{inset:12px 6px 6px!important;width:auto!important;height:auto!important;pointer-events:none;filter:none}
 .stacked section>header,.stacked #music header{width:var(--tab);margin:0;pointer-events:auto;cursor:pointer;position:relative}
-.stacked #music.second header{margin-left:var(--tab);width:min(160px,100% - var(--tab))}
 .stacked section>.grip,.stacked section:not(.focused)>.shell,.stacked section:not(.focused)>.stage{display:none}
 .stacked .focused>.shell,.stacked .focused>.stage{pointer-events:auto}
 .stage{height:calc(100% - 29px)}

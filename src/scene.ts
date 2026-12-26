@@ -8,7 +8,11 @@ import { drifts } from './drifts'
 
 export function scene(){
   const banks=drifts()
-  const surfaces=[$('#about'),$('#music')].map(windowSnow)
+  const surfaces=Array.from(document.querySelectorAll<HTMLElement>('main section'),windowSnow)
+  function hitWindow(x:number,y:number,ny:number,mass:number,settling=false){
+    for(const s of surfaces)if(s.land(x,y,ny,mass,settling))return true
+    return false
+  }
   const breeze=wind()
   let stamp=-1,pointer=-1,vx=0,vy=0
   let ready=false,lastCamera=0,slow=0,light=false
@@ -86,7 +90,7 @@ export function scene(){
     }
   }
   function settle(ox:number,oy:number,nx:number,ny:number,mass:number,skipLedges:boolean){
-    if(!skipLedges && (surfaces[0].land(nx,oy,ny,mass,true) || surfaces[1].land(nx,oy,ny,mass,true)
+    if(!skipLedges && (hitWindow(nx,oy,ny,mass,true)
       || banks.land(ox,oy,nx,ny,mass,true)))return true
     const j=Math.floor(nx/3)
     if(ny<innerHeight-floor[j])return false
@@ -126,7 +130,7 @@ export function scene(){
     banks.gravity(dt,breeze.spill)
     if(relax(floor,dt))ground=undefined
     for(const surface of surfaces){
-      surface.update()
+      surface.update(dt)
       surface.gravity(dt,breeze.spill)
       surface.paint(snow)
     }
@@ -159,7 +163,7 @@ export function scene(){
       p.v=(1+p.v+dt*(p.dy+16+z*76)/h)%1
       const nx=p.u*w,ny=p.v*h,j=Math.floor(nx/3)
       if(ny>oldY && Math.abs(nx-oldX)<24 && (
-        (z>.16 && (surfaces[0].land(nx,oldY,ny,1.8+z*2)||surfaces[1].land(nx,oldY,ny,1.8+z*2))) ||
+        (z>.16 && hitWindow(nx,oldY,ny,1.8+z*2)) ||
         (z<.82 && p.v>=p.approach && banks.land(oldX,oldY,nx,ny,1.1+z*2))
       )){
         p.active=i<count;p.approach=approach();p.v=0;p.u=rand();p.dx=p.dy=0

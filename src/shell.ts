@@ -13,13 +13,13 @@ export const freedomMark=`<svg viewBox="0 0 128 92" aria-hidden="true" fill="cur
 const guide=[
   ['Profile','fetch whoami about'],
   ['Music','music tracks play pause next prev'],
-  ['Desktop','snow reset exit'],
+  ['Desktop','notes snow reset exit'],
   ['Shell','ls cat pwd date echo history clear help'],
 ]
 const usage:Record<string,string>={
   fetch:'Show profile',whoami:'Print username',about:'Read bio',music:'Open the iPod',tracks:'List the album',
   play:'play [1–11] · Resume or choose a song',pause:'Pause the song',next:'Next track',prev:'Previous track',
-  snow:'Toggle snowfall',reset:'Arrange both windows',exit:'Close Terminal',ls:'List files',cat:'cat about.txt or cat tracks.txt',
+  notes:'Open zov.txt in Notepad',snow:'Toggle snowfall',reset:'Arrange both windows',exit:'Close Terminal',ls:'List files',cat:'cat about.txt or cat tracks.txt',
   pwd:'Print folder',date:'Show local time',echo:'echo [text] · Print text',history:'List previous commands',clear:'Clear the screen',
   help:'help [command] · Show usage'
 }
@@ -104,6 +104,7 @@ export function shell(){
       case 'next':case 'prev':
         if(!$('#list').hidden)$('#menu').click()
         $('#'+name).click();return output($('#track').textContent!)
+      case 'notes':return show('notes')
       case 'snow':$('#weather').click();return output('Snow '+($('#weather').getAttribute('aria-pressed')==='true'?'on':'off'))
       case 'reset':return $('#reset').click()
       case 'exit':return show('about',false)

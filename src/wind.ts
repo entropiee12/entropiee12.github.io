@@ -56,7 +56,7 @@ export function wind(){
     }
     return removed
   }
-  function spill(x:number,y:number,mass:number,vx:number){
+  function spill(x:number,y:number,mass:number,vx:number,vy=0){
     if(x<0 || x>=innerWidth || y>=innerHeight)return true
     if(dust.length>=130)return false
     // Break larger overhangs into a heavy core and lighter trailing crumbs.
@@ -68,7 +68,7 @@ export function wind(){
       const r=Math.min(3.6,.55+Math.sqrt(part))
       dust.push({x,y:y-Math.random()*2,originX:x,originY:y,mass:part,r,
         vx:vx*(.75+Math.random()*.5)+(Math.random()-.5)*48,
-        vy:Math.random()*38-12,phase:Math.random()*Math.PI*2})
+        vy:vy+Math.random()*38-12,phase:Math.random()*Math.PI*2})
     }
     return true
   }
