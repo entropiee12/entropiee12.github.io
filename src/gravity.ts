@@ -20,8 +20,10 @@ export function relax(h:Float32Array, dt:number, rise=0){
 export function overflow(h:Float32Array,cap:number,x:number,y:number,step:number,rise:number,scale:number,spill:Spill){
   let changed=false
   for(let i=0;i<h.length;i++){
-    const side=i<2?-1:i>=h.length-2?1:0
-    const limit=side?cap*.72:cap
+    const distance=Math.min(i,h.length-1-i)*step
+    const edge=Math.max(0,1-distance/(cap*scale*1.65))
+    const side=i<h.length/2?-edge:edge
+    const limit=cap*(1-.69*edge*edge)
     // Uneven break points keep a whole ridge from shedding in one row.
     if(h[i]<limit+.3)continue
     const threshold=.88+.32*Math.sin(i*1.27)+.26*Math.sin(i*3.71)

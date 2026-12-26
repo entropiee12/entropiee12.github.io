@@ -16,7 +16,7 @@ export function windowSnow(win:HTMLElement){
   let x=0,y=0,lastWidth=0,lastTab=0,lastDpr=0,dirty=true
   let changed=true
   const invalidate=()=>{changed=true}
-  new MutationObserver(invalidate).observe(win,{attributes:true,attributeFilter:['style','hidden']})
+  new MutationObserver(invalidate).observe(win,{attributes:true,attributeFilter:['style','hidden','class']})
   const observer=new ResizeObserver(invalidate)
   observer.observe(tab)
   observer.observe(win)
@@ -27,7 +27,13 @@ export function windowSnow(win:HTMLElement){
     const rect=win.getBoundingClientRect(),bar=tab.getBoundingClientRect()
     x=rect.left;y=rect.top
     const w=rect.width,dpr=Math.min(devicePixelRatio,2)
-    if(lastWidth===w && lastTab===bar.width && lastDpr===dpr)return
+    const stacked=win.classList.contains('stack')
+    const left=bar.left-x,right=bar.right-x
+    const lip=stacked?0:pod?w*.09:0
+    const active=!stacked || win.classList.contains('focused')
+    const split=stacked?Math.max(...Array.from(document.querySelectorAll<HTMLElement>('section:not([hidden]) header'),h=>h.getBoundingClientRect().right-x)):right
+    const start=active?split:w
+    if(lastWidth===w && lastTab===bar.width && lastDpr===dpr && strips[0].start===left+4 && strips[2].start===start)return
     lastWidth=w;lastTab=bar.width;lastDpr=dpr
     layer.width=Math.round(w*dpr)
     layer.height=54*dpr
@@ -38,10 +44,9 @@ export function windowSnow(win:HTMLElement){
       s.start=start;s.end=end;s.base=base
       s.heights=Float32Array.from({length:n},(_,i)=>old[Math.round(i*(old.length-1)/Math.max(1,n-1))]??(1.5+Math.random()*1.7))
     }
-    const left=bar.left-x,right=bar.right-x
     fit(0,left+4,right-4,1)
-    fit(1,pod?w*.09:0,left,bar.height+1)
-    fit(2,right,w-(pod?w*.09:1),bar.height+1)
+    fit(1,lip,stacked?0:left,bar.height+1)
+    fit(2,start,w-(lip||1),bar.height+1)
     dirty=true
   }
   function land(px:number,py:number,ny:number,size:number,settling=false){

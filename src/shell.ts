@@ -2,18 +2,34 @@ import { $ } from './dom'
 import { show } from './desktop'
 import { tracks } from './tracks'
 
-export const towerMark=`<svg viewBox="0 0 48 56" aria-hidden="true" shape-rendering="crispEdges">
-<defs><pattern id="lit" width="6" height="7" patternUnits="userSpaceOnUse"><rect width="3" height="4" fill="#ffc46c"/></pattern></defs>
-<path d="M1 54h46M5 52V20l24-12 13 10v34M25 10V5h5v3M27 4V0" stroke="currentColor" stroke-width="2" fill="none"/>
-<path fill="url(#lit)" d="M8 22l19-10v40H8z"/><path fill="currentColor" opacity=".55" d="M30 12l10 8v32H30z"/>
-<path stroke="#31241a" stroke-width="2" stroke-dasharray="4 3" d="M34 20v32m4-28v28"/></svg>`
+// Static, back-facing silhouette in the terminal's current ink color.
+export const freedomMark=`<svg viewBox="0 0 128 92" aria-hidden="true" fill="currentColor">
+<path d="M56 31l1-5-4 1 1-5-4 2 2-6-3 1 3-6-3 1 5-7-2-1 8-2-1-3 8 2 6-2-2 3 7 2-3 2 5 4-3 1 3 7-4-3 1 7-3-2-1 5-3-2 1 6-7 4z"/>
+<path d="M54 28l10 3 10-4 4 4 9-3 11-5 2 1 13-7 4 7-11 9-3 1-3 3-16 8-2 12 2 5-2 4 4 13 4 8-13-2-4 3-12-2-9 4-13-3 5-12 2-10-2-5 2-11-2-6-13-6-3-4-4-1-13-9 4-7 13 6 3-1 10 6 9 2z"/>
+<path d="M14 18l-5-5-1-4-2 1 1 5-6-3 1 3 5 4-6-1 1 2 10 4zm99 1 5-5 2-5 2 1-2 6 7-3-1 3-5 4 6-1-1 2-10 4z"/>
+<path fill="var(--ink,#211b16)" d="M49 32q14 9 29-1-12 13-29 1m-8 4 10 6 1 13-4-11zm46 1-10 7-2 10 5-9zM48 73l17-7-12 7zm34 8-17-6 13 2z"/>
+</svg>`
+
+const guide=[
+  ['Profile','fetch whoami about'],
+  ['Music','music tracks play pause next prev'],
+  ['Desktop','snow reset exit'],
+  ['Shell','ls cat pwd date echo history clear help'],
+]
+const usage:Record<string,string>={
+  fetch:'Show profile',whoami:'Print username',about:'Read bio',music:'Open the iPod',tracks:'List the album',
+  play:'play [1–11] · Resume or choose a song',pause:'Pause the song',next:'Next track',prev:'Previous track',
+  snow:'Toggle snowfall',reset:'Arrange both windows',exit:'Close Terminal',ls:'List files',cat:'cat about.txt or cat tracks.txt',
+  pwd:'Print folder',date:'Show local time',echo:'echo [text] · Print text',history:'List previous commands',clear:'Clear the screen',
+  help:'help [command] · Show usage'
+}
 
 export function shell(){
   const input=$<HTMLInputElement>('#command'), log=$('#history'), box=$('.shell')
   const history:string[]=[]
   let cursor=0,draft=''
   const prompt='<b>entropiee</b>@home <i>~</i> $ '
-  const info=()=>`<div class="profile">${towerMark}<div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
+  const info=()=>`<div class="profile">${freedomMark}<div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
   log.innerHTML='<div>'+prompt+'fetch</div>'+info()+'<div class="hint">Type <b>help</b> for commands.</div>'
   $('label').innerHTML=prompt
   box.addEventListener('click',()=>{if(!getSelection()?.toString())input.focus({preventScroll:true})})
@@ -22,14 +38,36 @@ export function shell(){
     line.textContent=text
     log.append(line)
   }
-  const commands=['help','fetch','whoami','about','ls','cat','pwd','date','echo','history','clear','music','play','pause','next','prev','tracks','snow','reset','exit']
+  const commands=Object.keys(usage)
+  function help(arg:string){
+    if(arg)return output(Object.hasOwn(usage,arg)?usage[arg]:'No help for '+arg+'. Try help.')
+    const panel=document.createElement('div')
+    panel.className='guide'
+    for(const [group,names] of guide){
+      const label=document.createElement('b'),row=document.createElement('div')
+      label.textContent=group
+      for(const name of names.split(' ')){
+        const button=document.createElement('button')
+        button.textContent=name
+        button.title=usage[name]
+        button.onclick=()=>{input.value=name+' ';input.focus();box.scrollTop=box.scrollHeight}
+        row.append(button)
+      }
+      panel.append(label,row)
+    }
+    const hint=document.createElement('div')
+    hint.className='keys'
+    hint.textContent='help play · ↑↓ history · Tab complete · Ctrl+L clear\nF6 / Ctrl+Tab switch · Ctrl+Enter zoom · Esc restore'
+    panel.append(hint)
+    log.append(panel)
+  }
   const about='I’m Everett. I work on programming languages, low-level systems and interface design.'
   function run(line:string){
     const [name,...args]=line.split(/\s+/)
     const arg=args.join(' ')
     const audio=$<HTMLAudioElement>('audio')
     switch(name){
-      case 'help':return output('Desktop  fetch  about  whoami  snow  reset\nMusic    music  tracks  play [1-11]  pause  next  prev\nShell    ls  cat  pwd  date  echo  history  clear  exit\n↑↓ history   Tab complete   Ctrl+L clear')
+      case 'help':return help(arg)
       case 'whoami':return output('entropiee')
       case 'fetch':return log.insertAdjacentHTML('beforeend',info())
       case 'about':return output(about)
@@ -88,7 +126,7 @@ export function shell(){
       cursor=Math.max(0,Math.min(history.length,cursor+(e.key==='ArrowUp'?-1:1)))
       input.value=history[cursor]??draft
     }
-    if(e.key==='Tab' && input.value && !e.shiftKey){
+    if(e.key==='Tab' && !e.ctrlKey && input.value && !e.shiftKey){
       const matches=[...commands,'cat about.txt','cat tracks.txt'].filter(c=>c.startsWith(input.value))
       if(matches.length){
         e.preventDefault()

@@ -23,6 +23,18 @@ export function snowline(
     }
   }
 
+  // Roll the crest down to the support over roughly two snow depths.
+  // A single endpoint curve otherwise leaves a nearly vertical cut face.
+  if(taper){
+    const left=x(0),right=x(last)
+    const radius=Math.min((right-left)*.5,Math.max(9,2.1*Math.max(samples[0],samples[last])))
+    if(radius>0)for(let i=0;i<count;i++){
+      const d=Math.min(x(i)-left,right-x(i))
+      const t=Math.min(1,Math.max(0,d/radius))
+      samples[i]*=Math.sqrt(t*(2-t))
+    }
+  }
+
   // Join quadratic segments at their midpoints for continuous tangents.
   // Rounding the ends keeps the snow tucked into the width of the ledge.
   let px=x(0),py=base(0)-samples[0]

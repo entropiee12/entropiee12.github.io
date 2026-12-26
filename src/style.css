@@ -93,3 +93,30 @@ aside button{display:block;width:100%;padding:8px 13px;text-align:left}
 }
 
 @media(max-width:800px){#world{background-position:23% 6%}}
+
+/* Keep the real title bars in the stack so their controls and snow move together. */
+.stacked section{inset:12px 6px 6px!important;width:auto!important;height:auto!important;pointer-events:none;filter:none}
+.stacked section>header,.stacked #music header{width:var(--tab);margin:0;pointer-events:auto;cursor:pointer;position:relative}
+.stacked #music.second header{margin-left:var(--tab);width:min(160px,100% - var(--tab))}
+.stacked section>.grip,.stacked section:not(.focused)>.shell,.stacked section:not(.focused)>.stage{display:none}
+.stacked .focused>.shell,.stacked .focused>.stage{pointer-events:auto}
+.stage{height:calc(100% - 29px)}
+.stage .pod{height:100%}
+.stacked .stage{display:grid;place-items:center;container-type:size;background:radial-gradient(ellipse,#503f31,#211b16 78%);border:5px ridge #ded4bd}
+.stacked .stage .pod{width:min(94cqw,58cqh,470px);height:auto;aspect-ratio:1/1.6;padding:0;cursor:default}
+.stacked .glass,.stacked .wheel{width:87%;margin:6.5% auto 0}
+.stacked .wheel{width:69.6%;margin-top:8.7%}
+.stacked .lcd{font-size:4.35cqw}
+.stacked .strip{font-size:4.6cqw}
+#context{position:fixed;z-index:5;min-width:195px;max-height:calc(100dvh - 8px);overflow:auto;padding:3px;background:#e6dfd1;color:#282119;border:1px solid #504331;box-shadow:inset 1px 1px #fff9,inset -1px -1px #938775,2px 4px 9px #25160866;font:13px Arial,sans-serif}
+#context button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:24px;padding:7px 10px;text-align:left}
+#context button.divider{border-top:1px solid #b5a995;margin-top:3px}
+#context button:hover,#context button:focus-visible{background:#ffcf52;outline:1px solid #bc8c27;outline-offset:-1px}
+#context kbd{font:12px Arial,sans-serif;opacity:.76}
+.profile svg{width:88px;height:auto}
+#home svg{width:32px;height:25px;--ink:#332b21}
+.guide{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:8px 0 12px;font-size:.93em}
+.guide>div{display:flex;gap:0 1ch;flex-wrap:wrap}
+.guide button:hover,.guide button:focus-visible{color:#ffcf75;text-decoration:underline}
+.guide .keys{grid-column:1/-1;display:block;color:#c5b49c;border-top:1px solid #564538;padding-top:6px;margin-top:5px;font-size:.9em;white-space:pre-wrap}
+@media(max-width:769px){.profile svg{width:62px}.guide{gap:3px 9px}}
