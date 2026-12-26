@@ -24,7 +24,10 @@ export function scene(){
     import('./tower').then(({tower})=>{render=tower(world); ready=true}).catch(()=>{/* CSS wallpaper remains available. */})
   }
   const rand=Math.random
-  const flakes=Array.from({length:560},()=>({u:rand(),v:rand(),z:rand()**2,dx:0,dy:0,active:false}))
+  // Some flakes drift toward the facade lower in their fall, passing
+  // in front of the upper floors before they can settle on a balcony.
+  const approach=()=>rand()<.5?0:rand()
+  const flakes=Array.from({length:560},()=>({u:rand(),v:rand(),z:rand()**2,approach:approach(),dx:0,dy:0,active:false}))
   function resize(){
     ground=undefined
     const previous=floor
@@ -157,9 +160,9 @@ export function scene(){
       const nx=p.u*w,ny=p.v*h,j=Math.floor(nx/3)
       if(ny>oldY && Math.abs(nx-oldX)<24 && (
         (z>.16 && (surfaces[0].land(nx,oldY,ny,1.8+z*2)||surfaces[1].land(nx,oldY,ny,1.8+z*2))) ||
-        (z<.82 && banks.land(oldX,oldY,nx,ny,1.1+z*2))
+        (z<.82 && p.v>=p.approach && banks.land(oldX,oldY,nx,ny,1.1+z*2))
       )){
-        p.active=i<count;p.v=0;p.u=rand();p.dx=p.dy=0
+        p.active=i<count;p.approach=approach();p.v=0;p.u=rand();p.dx=p.dy=0
         continue
       }
       if(ny>=h-floor[j]-1 || ny<oldY-h/2){
@@ -167,7 +170,7 @@ export function scene(){
         for(let k=Math.max(0,j-5);k<=Math.min(floor.length-1,j+5);k++){
           floor[k]+=(1+z)*(1-Math.abs(k-j)/6)*Math.max(0,1-floor[k]/22)
         }
-        p.active=i<count;p.v=0;p.u=rand();p.dx=p.dy=0
+        p.active=i<count;p.approach=approach();p.v=0;p.u=rand();p.dx=p.dy=0
         continue
       }
       const r=.48+z*1.85
