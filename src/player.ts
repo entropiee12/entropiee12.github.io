@@ -4,11 +4,12 @@ import { $ } from './dom'
 export function player(){
   const audio=new Audio()
   document.body.append(audio)
-  audio.preload='none'
+  audio.preload='metadata'
   const list=$('#list'), seek=$<HTMLInputElement>('#seek')
   let index=0, selected=0, headingTimer=0
   const wrap=(n:number)=>(n+tracks.length)%tracks.length
   const time=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0')
+  let status='Now Playing', watchdog=0, local='', request:AbortController|undefined
   function update(){
     const length=Number.isFinite(audio.duration)?audio.duration:tracks[index].duration
     seek.max=String(length)
@@ -16,9 +17,9 @@ export function player(){
     seek.style.setProperty('--progress',100*audio.currentTime/length+'%')
     $('#elapsed').textContent=time(audio.currentTime)
     $('#left').textContent='−'+time(Math.ceil(length-audio.currentTime))
-    $('#state').textContent=audio.paused?'Ⅱ':'▶'
+    $('#state').textContent=status==='Loading…' || request?'…':audio.paused?'Ⅱ':'▶'
   }
-  const title=()=>$('#heading').textContent=list.hidden?'Now Playing':'Songs'
+  const title=()=>$('#heading').textContent=list.hidden?status:'Songs'
   function highlight(){
     Array.from(list.children).forEach((row,n)=>row.classList.toggle('active',n===selected))
     const row=list.children[selected] as HTMLElement
@@ -31,25 +32,86 @@ export function player(){
     if(open) highlight()
     title()
   }
-  function error(){ $('#heading').textContent='Track unavailable' }
+  function show(message:string){
+    status=message
+    clearTimeout(headingTimer)
+    title()
+    update()
+  }
+  function cancel(){
+    clearTimeout(watchdog)
+    request?.abort()
+    request=undefined
+  }
+  function fail(){
+    cancel()
+    audio.pause()
+    show('Tap to retry')
+  }
+  // A failed range request can leave play() pending indefinitely.
+  // Only fetch the entire track if streaming fails to make progress.
+  async function download(){
+    if(request)return
+    if(local)return fail()
+    clearTimeout(watchdog)
+    const controller=request=new AbortController()
+    const position=audio.currentTime
+    show('Downloading…')
+    const timeout=setTimeout(()=>controller.abort(),90000)
+    try{
+      const response=await fetch(tracks[index].url+'?full=1',{signal:controller.signal})
+      if(response.status!==200)throw Error('Incomplete track')
+      const data=await response.blob()
+      if(request!==controller)return
+      local=URL.createObjectURL(data.slice(0,data.size,'audio/mpeg'))
+      request=undefined
+      audio.src=local
+      if(position)audio.currentTime=position
+      startPlayback()
+    }catch{
+      if(request===controller)fail()
+    }finally{clearTimeout(timeout)}
+  }
+  function buffering(){
+    if(request)return
+    show('Loading…')
+    clearTimeout(watchdog)
+    const position=audio.currentTime
+    watchdog=window.setTimeout(()=>{
+      if(!audio.paused && audio.currentTime===position)void download()
+    },6500)
+  }
+  function startPlayback(){
+    buffering()
+    audio.play().catch(e=>{
+      if(e.name==='AbortError')return
+      if(e.name==='NotAllowedError')show('Tap to play')
+      else void download()
+    })
+  }
   function toggle(){
-    if(audio.paused) {
-      title()
-      audio.play().catch(e=>{if(e.name!=='AbortError')error()})
-    } else audio.pause()
+    if(request || !audio.paused){
+      cancel()
+      audio.pause()
+      show('Paused')
+    }else if(audio.error || status==='Tap to retry')load(index,true)
+    else startPlayback()
   }
   function load(n:number,start:boolean){
+    cancel()
+    if(local)URL.revokeObjectURL(local)
+    local=''
+    status='Now Playing'
     index=wrap(n)
     const track=tracks[index]
     audio.src=track.url
-    audio.load()
     $('#track').textContent=track.title
     $('#track').title=track.title
     $('#count').textContent=(index+1)+' of '+tracks.length
     $('#duration').textContent=time(track.duration)
     menu(false)
     update()
-    if(start) toggle()
+    if(start) startPlayback()
   }
   tracks.forEach((t,i)=>{
     const row=document.createElement('button')
@@ -59,13 +121,27 @@ export function player(){
     list.append(row)
   })
   seek.oninput=()=>{audio.currentTime=seek.valueAsNumber;update()}
-  audio.ontimeupdate=audio.onloadedmetadata=audio.onplay=audio.onpause=update
-  audio.onerror=error
+  audio.ontimeupdate=audio.onloadedmetadata=audio.onplay=update
+  audio.onwaiting=()=>{if(!audio.paused)buffering()}
+  audio.onplaying=()=>{
+    cancel()
+    show('Now Playing')
+  }
+  audio.onpause=()=>{if(audio.paused && !request && !audio.error && !audio.ended){
+    clearTimeout(watchdog)
+    show('Paused')
+  }}
+  audio.onerror=()=>{
+    if(!audio.error)return
+    if(request)return
+    if(status==='Loading…' || !audio.paused)void download()
+    else fail()
+  }
   audio.onended=()=>load(index+1,true)
   $('#menu').onclick=()=>menu(list.hidden)
   $('#select').onclick=$('#play').onclick=()=>list.hidden?toggle():load(selected,true)
   function step(dir:number){
-    if(list.hidden) load(index+dir,!audio.paused)
+    if(list.hidden) load(index+dir,!!request || !audio.paused)
     else {selected=wrap(selected+dir);highlight()}
   }
   $('#next').onclick=()=>step(1)
