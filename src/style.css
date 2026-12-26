@@ -88,3 +88,8 @@ aside button{display:block;width:100%;padding:10px 20px;text-align:left}
 }
 @media(max-height:760px) and (max-width:800px){main{padding-top:24px;gap:20px}#music{width:231px}}
 
+@media(max-width:800px){
+ main{min-height:100svh;padding:clamp(16px,calc(100svh - 789px),90px) 14px calc(60px + env(safe-area-inset-bottom));gap:clamp(16px,2.5svh,28px)}
+ #music{width:min(31svh,266px,91%);min-width:min(225px,100%)}
+ .album{margin:12px 0 0;position:relative;left:50%;transform:translateX(-50%);font-size:11px}
+}
