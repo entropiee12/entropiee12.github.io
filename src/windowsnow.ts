@@ -30,7 +30,7 @@ export function windowSnow(win:HTMLElement){
     const stacked=win.classList.contains('stack')
     const left=bar.left-x,right=bar.right-x
     const lip=stacked?0:pod?w*.09:0
-    const active=!stacked || win.classList.contains('focused')
+    const active=!win.classList.contains('shade') && (!stacked || win.classList.contains('focused'))
     const split=stacked?Math.max(...Array.from(document.querySelectorAll<HTMLElement>('section:not([hidden]) header'),h=>h.getBoundingClientRect().right-x)):right
     const start=active?split:w
     if(lastWidth===w && lastTab===bar.width && lastDpr===dpr && strips[0].start===left+4 && strips[2].start===start)return
@@ -45,7 +45,7 @@ export function windowSnow(win:HTMLElement){
       s.heights=Float32Array.from({length:n},(_,i)=>old[Math.round(i*(old.length-1)/Math.max(1,n-1))]??(1.5+Math.random()*1.7))
     }
     fit(0,left+4,right-4,1)
-    fit(1,lip,stacked?0:left,bar.height+1)
+    fit(1,lip,stacked || !active?0:left,bar.height+1)
     fit(2,start,w-(lip||1),bar.height+1)
     dirty=true
   }

@@ -237,5 +237,12 @@ export function player(){
   for(const type of ['pointerdown','pointerup','click','keydown']){
     document.addEventListener(type,firstGesture,{capture:true,signal:unlock.signal})
   }
+  $('#music').addEventListener('windowclose',()=>{
+    unlock.abort()
+    audio.autoplay=false
+    cancel()
+    audio.pause()
+    show('Paused')
+  })
   load(opener,true,true)
 }

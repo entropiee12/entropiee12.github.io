@@ -25,6 +25,7 @@ function stack(enabled:boolean){
 }
 function stacked(){return $('main').classList.contains('stacked')}
 function activate(win:HTMLElement){
+  win.classList.remove('shade')
   focus(win)
   win.querySelector<HTMLElement>(win.id==='about'?'#command':stacked()?'.explore button[aria-pressed=true]':'#play')!.focus({preventScroll:true})
 }
@@ -37,19 +38,125 @@ function cycle(reverse=false){
 function focus(win:HTMLElement){
   frames.forEach(w=>w.classList.toggle('focused',w===win))
   win.style.zIndex=String(++top)
+  syncDock()
+}
+let space=0
+const names=['Desk','Studio','Quiet']
+const owner=new Map<HTMLElement,number>()
+const minimized=new Set<HTMLElement>()
+const zoomed=new Set<number>()
+const labelOf=(win:HTMLElement)=>win.id==='music'?'Music':'Terminal'
+const dockTile=(win:HTMLElement)=>$('nav [data-toggle="'+win.id+'"]')
+function syncDock(){
+  const icons=$('#icons')
+  icons.replaceChildren()
+  for(const win of frames){
+    const tile=dockTile(win)
+    const desk=owner.get(win)
+    const state=desk===undefined?'closed':desk!==space?'away':minimized.has(win)?'mini':'open'
+    tile.dataset.state=state
+    tile.dataset.active=String(!win.hidden && win.classList.contains('focused'))
+    tile.setAttribute('aria-pressed',String(!win.hidden))
+    tile.title=labelOf(win)+(desk===undefined?'':' · '+names[desk])+(state==='mini'?' · Minimized':'')
+    if(state==='mini'){
+      const icon=document.createElement('button')
+      icon.append(tile.querySelector('svg')!.cloneNode(true),labelOf(win))
+      icon.setAttribute('aria-label','Restore '+labelOf(win)+' window')
+      icon.onclick=()=>show(win.id)
+      icons.append(icon)
+    }
+  }
+}
+function refresh(preferred?:HTMLElement){
+  for(const w of frames)w.hidden=owner.get(w)!==space || minimized.has(w)
+  const visible=frames.filter(w=>!w.hidden).sort((a,b)=>Number(b.style.zIndex)-Number(a.style.zIndex))
+  const active=preferred && !preferred.hidden?preferred:visible[0]
+  stack(!!active && zoomed.has(space))
+  if(active){
+    if(stacked())active.classList.remove('shade')
+    focus(active)
+  }
+  else syncDock()
+  $('#space').textContent=(space+1)+' · '+names[space]
+}
+function switchSpace(n:number){
+  space=(n+names.length)%names.length
+  $('#spaces').hidden=true
+  $('#space').setAttribute('aria-expanded','false')
+  refresh()
+}
+function send(win:HTMLElement,n:number){
+  owner.set(win,n)
+  win.classList.remove('shade')
+  refresh()
+}
+function minimize(win:HTMLElement){
+  minimized.add(win)
+  refresh()
+}
+function shade(win:HTMLElement){
+  if(stacked())return
+  win.classList.toggle('shade')
+  focus(win)
+}
+function toggleStack(win:HTMLElement){
+  if(stacked())zoomed.delete(space)
+  else{
+    zoomed.add(space)
+    frames.filter(w=>!w.hidden).forEach(w=>w.classList.remove('shade'))
+  }
+  refresh(win)
 }
 export function show(id:string,open=true){
   const win=$('#'+id)
-  win.hidden=!open
-  document.querySelectorAll('[data-toggle="'+id+'"]').forEach(b=>b.setAttribute('aria-pressed',String(open)))
-  if(stacked())stack(frames.some(w=>!w.hidden))
-  if(open) focus(win)
-  else if(win.classList.contains('focused')){
-    const next=frames.find(w=>!w.hidden)
-    if(next) focus(next)
+  minimized.delete(win)
+  win.classList.remove('shade')
+  if(open){
+    space=owner.get(win)??space
+    owner.set(win,space)
+  }else{
+    owner.delete(win)
+    win.dispatchEvent(new Event('windowclose'))
   }
+  refresh(open?win:undefined)
 }
-
+function workspaces(){
+  const menu=$('#spaces')
+  $('#previousSpace').onclick=()=>switchSpace(space-1)
+  $('#nextSpace').onclick=()=>switchSpace(space+1)
+  $('#space').onclick=()=>{
+    menu.hidden=!menu.hidden
+    $('#space').setAttribute('aria-expanded',String(!menu.hidden))
+    menu.replaceChildren()
+    names.forEach((name,i)=>{
+      const button=document.createElement('button')
+      const apps=frames.filter(w=>owner.get(w)===i).map(labelOf)
+      button.textContent=(i+1)+' · '+name+'  —  '+(apps.join(', ')||'Empty')
+      button.setAttribute('aria-current',String(space===i))
+      button.onclick=()=>switchSpace(i)
+      menu.append(button)
+    })
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(!(e.target as Element).closest('#spaces,#space')){
+      menu.hidden=true
+      $('#space').setAttribute('aria-expanded','false')
+    }
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      menu.hidden=$('aside').hidden=true
+      $('#space').setAttribute('aria-expanded','false')
+      $('#home').setAttribute('aria-expanded','false')
+    }
+    if(!e.altKey || e.metaKey || e.ctrlKey || !/^Digit[123]$/.test(e.code))return
+    e.preventDefault()
+    const n=Number(e.code.slice(-1))-1
+    const win=frames.find(w=>!w.hidden && w.classList.contains('focused'))
+    if(e.shiftKey && win)send(win,n)
+    else switchSpace(n)
+  })
+}
 export function desktop(){
   const main=$('main')
   frames.push($('#about'),$('#music'))
@@ -61,7 +168,7 @@ export function desktop(){
   }
   function layout(){
     const w=main.clientWidth,h=main.clientHeight
-    const narrow=w<770, size=Math.min(315,w*.24,h*.48)
+    const narrow=innerWidth<770, size=Math.min(315,w*.24,h*.48)
     const phone=Math.min(260,(h-265)/1.6)
     const termHeight=narrow?clamp(h*.31,187,245):clamp(h*.41,254,345)
     const width=narrow?Math.min(w-26,452):Math.min(w*.47,518)
@@ -74,21 +181,21 @@ export function desktop(){
   for(const win of frames){
     const pod=win.id==='music'
     const name=pod?'Music':'Terminal'
-    win.insertAdjacentHTML('afterbegin',`<header tabindex="0" aria-label="Move ${name} with arrow keys"><button class="close" aria-label="Close ${name}"></button><span>${pod?'iPod Classic':'Terminal — entropiee@home'}</span><button class="zoom" aria-label="Zoom ${name}"></button></header>`)
+    win.insertAdjacentHTML('afterbegin',`<header tabindex="0" aria-label="Move ${name} with arrow keys"><button class="close" aria-label="Close ${name}"></button><span>${pod?'iPod Classic':'Terminal — entropiee@home'}</span><button class="mini" aria-label="Minimize ${name}"></button><button class="zoom" aria-label="Zoom ${name}"></button></header>`)
     win.insertAdjacentHTML('beforeend',`<button class="grip" aria-label="Resize ${name} with arrow keys"></button>`)
     win.onpointerdown=()=>focus(win)
     win.addEventListener('focusin',()=>{if(!win.classList.contains('focused'))focus(win)})
     const bar=win.querySelector('header')!
+    bar.title='Right-click or hold for window actions'
     const grip=win.querySelector<HTMLElement>('.grip')!
-    const rect=()=>[win.offsetLeft,win.offsetTop,win.offsetWidth,win.offsetHeight] as const
+    let floating:readonly [number,number,number,number]|undefined
+    const rect=()=>[win.offsetLeft,win.offsetTop,win.offsetWidth,parseFloat(win.style.height)] as const
     win.querySelector<HTMLElement>('.close')!.onclick=()=>{
-      if(pod) document.querySelector('audio')?.pause()
       show(win.id,false)
     }
-    function zoom(){
-      focus(win)
-      stack(!stacked())
-    }
+    win.querySelector<HTMLElement>('.mini')!.onclick=()=>minimize(win)
+    function zoom(){toggleStack(win)}
+    bar.onauxclick=e=>{if(e.button===1)shade(win)}
     bar.onclick=e=>{
       if(!(e.target as Element).closest('button'))focus(win)
     }
@@ -105,10 +212,37 @@ export function desktop(){
       handle.onpointerdown=e=>{
         if(e.button!==0 || (handle===bar && (e.target as Element).closest('button')))return
         if(stacked())return
-        const initial=rect()
+        let initial=rect()
+        let dragged=false
         handle.setPointerCapture(e.pointerId)
-        handle.onpointermove=ev=>{if(handle.hasPointerCapture(ev.pointerId))adjust(initial,ev.clientX-e.clientX,ev.clientY-e.clientY)}
-        handle.onlostpointercapture=()=>{handle.onpointermove=null}
+        const preview=$('#snap')
+        let side=0
+        handle.onpointermove=ev=>{
+          if(!handle.hasPointerCapture(ev.pointerId))return
+          const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY
+          if(!dragged && Math.hypot(dx,dy)<4)return
+          if(!dragged && floating){
+            if(!resize)initial=[initial[0],initial[1],floating[2],floating[3]]
+            floating=undefined
+          }
+          dragged=true
+          adjust(initial,dx,dy)
+          if(resize || main.clientWidth<620)return
+          side=ev.clientX<24?-1:ev.clientX>main.clientWidth-24?1:0
+          preview.hidden=!side
+          if(!side)return
+          const w=pod?initial[2]:main.clientWidth/2-9
+          Object.assign(preview.style,{left:(side<0?6:main.clientWidth-w-6)+'px',width:w+'px',
+            top:(main.offsetTop+(pod?win.offsetTop:6))+'px',height:(pod?initial[3]:main.clientHeight-12)+'px'})
+        }
+        handle.onpointerup=()=>{
+          if(side){
+            floating=initial
+            const w=pod?initial[2]:main.clientWidth/2-9
+            place(win,side<0?6:main.clientWidth-w-6,pod?win.offsetTop:6,w,main.clientHeight-12)
+          }
+        }
+        handle.onlostpointercapture=()=>{preview.hidden=true;handle.onpointermove=handle.onpointerup=null}
       }
       handle.onkeydown=e=>{
         if(e.target!==handle || !e.key.startsWith('Arrow'))return
@@ -131,17 +265,21 @@ export function desktop(){
     }
   }
   layout()
+  workspaces()
   show('music');show('about')
   addEventListener('resize',layout)
   document.addEventListener('click',e=>{
     const el=e.target as Element
     const id=el.closest<HTMLElement>('[data-toggle]')?.dataset.toggle
-    if(id)show(id,$('#'+id).hidden || !!el.closest('aside'))
+    if(id){
+      show(id)
+      if(matchMedia('(pointer:fine)').matches)activate($('#'+id))
+    }
     $('aside').hidden=!(el.closest('#home') && $('aside').hidden)
     $('#home').setAttribute('aria-expanded',String(!$('aside').hidden))
   })
-  $('#clear').onclick=()=>frames.forEach(w=>show(w.id,false))
-  $('#reset').onclick=()=>{stack(false);layout();show('music');show('about')}
+  $('#clear').onclick=()=>frames.filter(w=>!w.hidden).forEach(minimize)
+  $('#reset').onclick=()=>{zoomed.clear();owner.clear();layout();show('music');show('about')}
   windowMenus()
   const clock=$<HTMLTimeElement>('time')
   let timer=0
@@ -194,11 +332,16 @@ function windowMenus(){
     }
     if(win){
       focus(win)
-      item(stacked()?'Restore':'Maximize','Ctrl ↵',()=>stack(!stacked()))
-      item('Minimize','',()=>show(win.id,false))
+      item(stacked()?'Restore':'Maximize','Ctrl ↵',()=>toggleStack(win))
+      if(!stacked())item(win.classList.contains('shade')?'Unroll':'Roll up','Middle click',()=>shade(win))
+      item('Minimize','',()=>minimize(win))
+      names.forEach((name,i)=>{
+        if(i!==space)item('Move to '+name,'Alt ⇧ '+(i+1),()=>send(win,i))
+      })
       if(frames.some(w=>w!==win && !w.hidden))item('Switch window','F6',()=>cycle())
       item('Close','',()=>win.querySelector<HTMLElement>('.close')!.click(),true)
     }else{
+      names.forEach((name,i)=>item((i===space?'✓ ':'')+name,'Alt '+(i+1),()=>switchSpace(i)))
       item('Terminal','',()=>show('about'))
       item('iPod Classic','',()=>show('music'))
       item('Arrange windows','',()=>$('#reset').click(),true)
@@ -210,9 +353,29 @@ function windowMenus(){
     menu.style.top=clamp(y,4,innerHeight-menu.offsetHeight-4)+'px'
     menu.querySelector('button')!.focus({preventScroll:true})
   }
-  document.addEventListener('contextmenu',e=>{
+  // Keep a normal drag responsive. Only a stationary touch opens the menu.
+  let hold=0,press:PointerEvent|undefined
+  function cancelHold(){clearTimeout(hold);press=undefined}
+  document.addEventListener('pointerdown',e=>{
+    cancelHold()
     const el=e.target as Element
-    if(el.closest('input,a,nav,aside') || (el.closest('.shell') && getSelection()?.toString()))return
+    const win=el.closest<HTMLElement>('section')
+    if(e.pointerType!=='touch' || !win || !el.closest('header') || el.closest('button'))return
+    press=e
+    hold=window.setTimeout(()=>{
+      const bar=win.querySelector('header')!
+      if(bar.hasPointerCapture(e.pointerId))bar.releasePointerCapture(e.pointerId)
+      open(win,e.clientX,e.clientY+12)
+    },480)
+  },true)
+  document.addEventListener('pointermove',e=>{
+    if(press && Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>=4)cancelHold()
+  },true)
+  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,cancelHold)
+  document.addEventListener('contextmenu',e=>{
+    cancelHold()
+    const el=e.target as Element
+    if(el.closest('input,a,nav,aside,#clip,#spaces,#icons') || (el.closest('.shell') && getSelection()?.toString()))return
     e.preventDefault()
     open(el.closest('section'),e.clientX,e.clientY)
   })
@@ -236,10 +399,10 @@ function windowMenus(){
       e.preventDefault()
       dismiss()
       cycle(e.shiftKey)
-    }else if(e.key==='Escape' && stacked())stack(false)
+    }else if(e.key==='Escape' && stacked() && current)toggleStack(current)
     else if(current && e.ctrlKey && e.key==='Enter'){
       e.preventDefault()
-      stack(!stacked())
+      toggleStack(current)
     }else if(e.shiftKey && e.key==='F10'){
       e.preventDefault()
       const rect=current?.getBoundingClientRect()

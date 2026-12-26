@@ -31,6 +31,12 @@ export function shell(){
   const prompt='<b>entropiee</b>@home <i>~</i> $ '
   const info=()=>`<div class="profile">${freedomMark}<div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
   log.innerHTML='<div>'+prompt+'fetch</div>'+info()+'<div class="hint">Type <b>help</b> for commands.</div>'
+  const welcome=log.innerHTML
+  $('#about').addEventListener('windowclose',()=>{
+    history.length=cursor=0
+    draft=input.value=''
+    log.innerHTML=welcome
+  })
   $('label').innerHTML=prompt
   box.addEventListener('click',()=>{if(!getSelection()?.toString())input.focus({preventScroll:true})})
   const output=(text:string)=>{
@@ -57,7 +63,7 @@ export function shell(){
     }
     const hint=document.createElement('div')
     hint.className='keys'
-    hint.textContent='help play · ↑↓ history · Tab complete · Ctrl+L clear\nF6 / Ctrl+Tab switch · Ctrl+Enter zoom · Esc restore'
+    hint.textContent='help play · ↑↓ history · Tab complete · Ctrl+L clear\nF6 / Ctrl+Tab switch · Ctrl+Enter zoom · Esc restore\nAlt+1–3 workspace · Alt+Shift+1–3 move window'
     panel.append(hint)
     log.append(panel)
   }

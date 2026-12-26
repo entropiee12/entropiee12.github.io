@@ -1,0 +1,59 @@
+:root{--tile:64px;--stone:linear-gradient(128deg,#e3d9c9,#c7bcac 65%,#b5a897);--rim:inset 2px 2px #fff9ef,inset -2px -2px #776c5d,inset 3px 3px #eee6d9,inset -3px -3px #a79a87}
+#clip,#icons,#spaces{position:fixed;z-index:3;font:13px Arial,sans-serif;color:#30281e}
+#clip, #spaces,#icons button{background:var(--stone);border:1px solid #44392d;box-shadow:var(--rim),2px 3px 6px #22140666}
+#clip{left:9px;top:8px;display:flex;align-items:center;padding:3px;height:35px}
+#clip button{height:100%;padding:0 7px;font-size:11px}
+#clip #space{font:bold 13px Arial;min-width:82px;background:linear-gradient(#ffe795,#ffbf36);box-shadow:inset 1px 1px #fff8,inset -1px -1px #95722f}
+#clip time{background:#302b25;color:#ffda88;display:grid;place-items:center;font: bold 13px monospace;width:100px;height:100%;box-shadow:inset 1px 1px #211c17,1px 1px #fff9}
+#spaces{top:44px;left:9px;padding:4px;min-width:192px;z-index:4}
+#spaces button{display:block;text-align:left;width:100%;padding:8px}
+#spaces button:hover,#clip button:hover,#spaces [aria-current=true]{background:#ffcf52}
+main{z-index:1;pointer-events:none}
+main section{pointer-events:auto}
+nav,aside{z-index:3}
+#icons{z-index:0;display:flex;bottom:10px;left:10px;gap:6px}
+#icons button{width:84px;display:grid;justify-items:center;padding:4px;font-size:11px;font-weight:bold}
+#icons svg{width:42px;height:42px}
+#icons button:hover{background:#ffda7c}
+#snap{position:fixed;background:#ffd07640;outline:2px solid #ffcf52;outline-offset:-2px;pointer-events:none;z-index:2}
+header button.mini:after{content:'';position:absolute;bottom:2px;left:2px;right:2px;height:2px;background:#473b2a}
+header .mini{margin-left:auto}
+section.shade>.shell,section.shade>.stage,section.shade>.grip{display:none}
+section.shade{height:29px!important;pointer-events:none}
+section.shade header{pointer-events:auto}
+section.shade header span{font-style:italic}
+nav [data-state=open]:after,nav [data-state=mini]:after,nav [data-state=away]:after{content:'';position:absolute;bottom:5px;left:3px;width:4px;height:4px;background:#ffc347;border:1px solid #50412b}
+nav [data-state=mini]:after{background:#392e23}
+nav [data-state=away]:after{background:transparent}
+nav [data-toggle]{position:relative}
+@media(min-width:850px) and (min-height:420px){
+ main{right:82px}
+ nav[aria-label]{flex-direction:column;align-items:stretch;border:1px solid #433a30;box-shadow:2px 4px 8px #24150866}
+ nav[aria-label]>*{width:var(--tile);height:var(--tile);padding:0;border:0;background:var(--stone);box-shadow:var(--rim);flex-direction:column;gap:0;font:bold 10px Arial;text-shadow:0 1px #fff8}
+ nav[aria-label]>*:hover{background:linear-gradient(#ffeca6,#ffc65c)}
+ nav[aria-label]>*:active{box-shadow:inset 2px 2px #716555,inset -2px -2px #fff9}
+ nav[aria-label] #home{background:linear-gradient(145deg,#ffe494,#f8b838)}
+ nav[aria-label] #home svg{width:45px;height:36px;margin-bottom:4px}
+ nav[aria-label] svg{width:42px;height:42px;filter:drop-shadow(1px 2px 1px #36220e42)}
+ nav[aria-label] a svg,nav #weather svg{width:32px;height:32px;margin:4px}
+ nav[aria-label] #weather:after{content:'Snow'}
+ nav[aria-label] [data-active=true]{background:linear-gradient(140deg,#fff4d7,#d4ba87)}
+ aside:not([hidden]){top:8px;right:76px;z-index:4}
+}
+@media(max-width:849px),(max-height:419px){
+ nav[aria-label]{left:auto;right:5px;top:6px;bottom:auto}
+ nav[aria-label]>*{width:39px;padding:0;height:35px;flex:none}
+ nav[aria-label] span{display:none}
+ nav[aria-label] #home{font-size:0;gap:0}
+ nav[aria-label] [data-toggle] svg{width:31px;height:31px}
+ aside:not([hidden]){right:5px;left:auto;top:43px;bottom:auto;z-index:4}
+}
+@media(max-width:769px){
+ #clip{top:4px;left:5px;height:32px}
+ #spaces{left:5px;top:37px}
+ main{top:36px;bottom:calc(48px + env(safe-area-inset-bottom))}
+ nav[aria-label]{left:0;right:0;bottom:0;top:auto;justify-content:space-around}
+ nav[aria-label]>*{flex:1;height:45px}
+ #icons{bottom:calc(50px + env(safe-area-inset-bottom))}
+ aside:not([hidden]){left:3px;right:auto;bottom:calc(48px + env(safe-area-inset-bottom));top:auto}
+}
