@@ -1,21 +1,8 @@
-type Puff={x:number,y:number,vx:number,vy:number,r:number,mass:number,originX:number,originY:number}
+type Puff={x:number,y:number,vx:number,vy:number,r:number,mass:number,originX:number,originY:number,phase?:number}
 
 // Measure a sweep in CSS pixels per second. Sample the entire segment so a
 // fast pass between two pointer events still touches the snow in between.
 export function wind(){
-  const spray=document.createElement('canvas')
-  spray.setAttribute('aria-hidden','true')
-  spray.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2'
-  document.body.append(spray)
-  const ctx=spray.getContext('2d')!
-  function resize(){
-    const dpr=Math.min(1.25,devicePixelRatio,Math.sqrt(1500000/(innerWidth*innerHeight)))
-    spray.width=innerWidth*dpr
-    spray.height=innerHeight*dpr
-    ctx.setTransform(dpr,0,0,dpr,0,0)
-  }
-  resize()
-  addEventListener('resize',resize)
   const dust:Puff[]=[]
   let x=0,y=0,dx=0,dy=0,length=0,power=0,radius=0
   function sweep(ax:number,ay:number,bx:number,by:number,ms:number){
@@ -72,22 +59,38 @@ export function wind(){
   function spill(x:number,y:number,mass:number,vx:number){
     if(x<0 || x>=innerWidth || y>=innerHeight)return true
     if(dust.length>=130)return false
-    dust.push({x,y,originX:x,originY:y,vx,vy:0,mass,r:Math.min(3.6,.8+Math.sqrt(mass))})
+    // Break larger overhangs into a heavy core and lighter trailing crumbs.
+    const count=Math.min(130-dust.length,3,Math.ceil(mass/1.5))
+    let remaining=mass
+    for(let i=0;i<count;i++){
+      const part=i===count-1?remaining:remaining*(.48+Math.random()*.22)
+      remaining-=part
+      const r=Math.min(3.6,.55+Math.sqrt(part))
+      dust.push({x,y:y-Math.random()*2,originX:x,originY:y,mass:part,r,
+        vx:vx*(.75+Math.random()*.5)+(Math.random()-.5)*48,
+        vy:Math.random()*38-12,phase:Math.random()*Math.PI*2})
+    }
     return true
   }
-  function paint(dt:number,enabled:boolean,land?:(x:number,y:number,nx:number,ny:number,mass:number,skipLedges:boolean)=>boolean){
+  function paint(ctx:CanvasRenderingContext2D,dt:number,land:(x:number,y:number,nx:number,ny:number,mass:number,skipLedges:boolean)=>boolean){
     if(!dust.length)return
-    ctx.clearRect(0,0,innerWidth,innerHeight)
-    if(!enabled)return
+    ctx.globalAlpha=1
     ctx.fillStyle='#fff8e8'
     for(let i=dust.length-1;i>=0;i--){
       const p=dust[i]
       const ox=p.x,oy=p.y
       // Integrate constant gravity and linear air resistance in screen space.
-      const terminal=520/2.2
-      const drag=Math.exp(-2.2*dt)
+      // Small crumbs flutter and reach terminal velocity sooner.
+      let resistance=2.2
+      if(p.phase!==undefined){
+        resistance=1.15+3.8/p.r
+        p.phase+=dt*(2+4/p.r)
+        p.vx+=dt*(12+Math.sin(p.phase)*95/p.r)
+      }
+      const terminal=520/resistance
+      const drag=Math.exp(-resistance*dt)
       p.x+=p.vx*dt
-      p.y+=terminal*dt+(p.vy-terminal)*(1-drag)/2.2
+      p.y+=terminal*dt+(p.vy-terminal)*(1-drag)/resistance
       p.vy=terminal+(p.vy-terminal)*drag
       if(p.x<0 || p.x>=innerWidth){
         p.x=Math.min(innerWidth-1,Math.max(0,p.x))
@@ -97,7 +100,7 @@ export function wind(){
       // Let a vertical flick drop past its starting ledge. The ground still
       // catches it, and a sideways stroke can settle farther along the ledge.
       const skipLedges=Math.abs(p.x-p.originX)<22 && p.y<p.originY+18
-      if(p.y>=oy && land?.(ox,oy,p.x,p.y,p.mass,skipLedges)){
+      if(p.y>=oy && land(ox,oy,p.x,p.y,p.mass,skipLedges)){
         dust.splice(i,1)
         continue
       }

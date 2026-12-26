@@ -22,7 +22,10 @@ export function overflow(h:Float32Array,cap:number,x:number,y:number,step:number
   for(let i=0;i<h.length;i++){
     const side=i<2?-1:i>=h.length-2?1:0
     const limit=side?cap*.72:cap
-    if(h[i]<limit+.6)continue
+    // Uneven break points keep a whole ridge from shedding in one row.
+    if(h[i]<limit+.3)continue
+    const threshold=.88+.32*Math.sin(i*1.27)+.26*Math.sin(i*3.71)
+    if(h[i]<limit+threshold)continue
     const amount=h[i]-limit
     const px=x+i*step,py=y+(rise*i-limit)*scale
     // A full particle pool leaves the overhang in place until space frees up.

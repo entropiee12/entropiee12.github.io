@@ -48,7 +48,7 @@ header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header button{width:15px;height:15px;border:1px solid #56452e;background:linear-gradient(135deg,#fff9,#0002);box-shadow:inset 1px 1px #fff8,1px 1px #fff5;position:relative;flex:none}
 header button:active,nav button:active{box-shadow:inset 1px 1px 3px #0007}
 .zoom:after{content:'';position:absolute;inset:5px -1px -1px 5px;border:1px solid #56452e;background:#fffa}
-.shell{height:calc(100% - 29px);background:#211b16f7;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8a991 #32271e;border:5px ridge #ded4bd;padding:clamp(11px,1.45vw,22px);line-height:1.55;overflow-wrap:anywhere;cursor:text}
+.shell{height:calc(100% - 29px);background:#211b16;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8a991 #32271e;border:5px ridge #ded4bd;padding:clamp(11px,1.45vw,22px);line-height:1.55;overflow-wrap:anywhere;cursor:text}
 #history{white-space:pre-wrap}
 b,.profile svg{color:#ffc46c}
 i{color:#d0c79d;font-style:normal}

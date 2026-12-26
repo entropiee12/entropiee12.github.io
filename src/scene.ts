@@ -79,7 +79,6 @@ export function scene(){
     weather.setAttribute('aria-pressed',String(snow))
     if(!snow){
       ctx.clearRect(0,0,innerWidth,innerHeight)
-      breeze.paint(0,false)
       for(const surface of surfaces)surface.paint(false)
     }
   }
@@ -128,7 +127,6 @@ export function scene(){
       surface.gravity(dt,breeze.spill)
       surface.paint(snow)
     }
-    breeze.paint(dt,snow,settle)
     vx*=Math.exp(-dt*13);vy*=Math.exp(-dt*9)
     const speed=Math.min(1,Math.hypot(vx,vy)/1700)
     banks.paint(ctx)
@@ -138,6 +136,8 @@ export function scene(){
     }
     ctx.fillStyle='#ffedd8'
     ctx.fill(ground)
+    // Loose snow shares the background canvas, below the desktop windows.
+    breeze.paint(ctx,dt,settle)
     ctx.fillStyle='#fff5de'
     const damping=Math.exp(-dt*3)
     const count=Math.min(560,100+w*h/2500)*(light?.55:1)
