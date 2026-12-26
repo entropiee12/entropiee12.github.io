@@ -143,9 +143,26 @@ export function desktop(){
   $('#clear').onclick=()=>frames.forEach(w=>show(w.id,false))
   $('#reset').onclick=()=>{stack(false);layout();show('music');show('about')}
   windowMenus()
-  const clock=()=> $('time').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
-  clock()
-  setInterval(clock,10000)
+  const clock=$<HTMLTimeElement>('time')
+  let timer=0
+  let format=new Intl.DateTimeFormat(undefined,{timeStyle:'medium'})
+  let offset=new Date().getTimezoneOffset()
+  function tick(){
+    clearTimeout(timer)
+    if(document.hidden)return
+    const now=new Date()
+    if(now.getTimezoneOffset()!==offset){
+      offset=now.getTimezoneOffset()
+      format=new Intl.DateTimeFormat(undefined,{timeStyle:'medium'})
+    }
+    clock.textContent=format.format(now)
+    clock.dateTime=now.toISOString()
+    timer=window.setTimeout(tick,1000-now.getMilliseconds())
+  }
+  tick()
+  document.addEventListener('visibilitychange',tick)
+  window.addEventListener('pageshow',tick)
+  window.addEventListener('focus',tick)
 }
 
 function windowMenus(){
