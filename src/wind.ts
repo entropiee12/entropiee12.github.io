@@ -1,4 +1,4 @@
-type Puff={x:number,y:number,vx:number,vy:number,r:number,mass:number}
+type Puff={x:number,y:number,vx:number,vy:number,r:number,mass:number,originX:number,originY:number}
 
 // Measure a sweep in CSS pixels per second. Sample the entire segment so a
 // fast pass between two pointer events still touches the snow in between.
@@ -23,6 +23,17 @@ export function wind(){
     length=Math.hypot(dx,dy)
     power=Math.min(1,length*1000/(Math.max(4,ms)*1650))
     radius=10+power*15
+    if(!length)return
+    // Carry loose snow through changes of direction while the pointer is near.
+    for(const p of dust){
+      const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(length*length)))
+      const d=Math.hypot(p.x-x-dx*t,p.y-y-dy*t)
+      const pull=Math.max(0,1-d/(radius+10))*Math.min(.88,length/9)
+      if(!pull)continue
+      const speed=65+power*360
+      p.vx+=(speed*dx/length-p.vx)*pull
+      p.vy+=(speed*dy/length-p.vy)*pull
+    }
   }
   // Transfer the slow part of a stroke to nearby cells. Only remove the
   // amount they accept, or the amount carried by actual airborne particles.
@@ -34,8 +45,8 @@ export function wind(){
     if(distance>=radius)return 0
     const weight=(1-distance/radius)*Math.min(1,length/radius)
     const moved=depth*(1-Math.exp(-weight*(.68+power*1.55)))
-    const direction=Math.abs(dx)>.25*length?Math.sign(dx):(ax<0?-1:1)
-    const loft=Math.max(0,(power-.16)/.84)
+    const direction=Math.sign(dx)
+    const loft=Math.max((dy/length)**2,(power-.16)/.84)
     let ridge=moved*(1-loft)
     let removed=0
     for(let j=4;j<=9 && ridge>.001;j++){
@@ -46,18 +57,19 @@ export function wind(){
     const air=moved*loft+ridge
     if(air>.04 && dust.length<185){
       const count=Math.min(185-dust.length,Math.ceil(air/1.8))
-      const speed=24+power*132
+      const speed=78+power*320
       for(let i=0;i<count;i++){
-        dust.push({x:px,y:py,
-          vx:speed*(dx/length*.76+Math.random()-.5),
-          vy:speed*(dy/length*.32-.52-Math.random()*.65),
+        const travel=speed*(.88+Math.random()*.24)
+        dust.push({x:px,y:py,originX:px,originY:py,
+          vx:travel*dx/length,
+          vy:travel*dy/length-Math.abs(dx/length)*(10+power*34),
           r:Math.min(2.3,.65+Math.sqrt(air/count)),mass:air/count})
       }
       removed+=air
     }
     return removed
   }
-  function paint(dt:number,enabled:boolean,land?:(x:number,y:number,nx:number,ny:number,mass:number)=>boolean){
+  function paint(dt:number,enabled:boolean,land?:(x:number,y:number,nx:number,ny:number,mass:number,skipLedges:boolean)=>boolean){
     if(!dust.length)return
     ctx.clearRect(0,0,innerWidth,innerHeight)
     if(!enabled)return
@@ -72,7 +84,10 @@ export function wind(){
       }
       p.vx*=Math.exp(-2.4*dt)
       p.vy+=dt*(520-p.vy*2.2)
-      if(p.y>=oy && land?.(ox,oy,p.x,p.y,p.mass)){
+      // Let a vertical flick drop past its starting ledge. The ground still
+      // catches it, and a sideways stroke can settle farther along the ledge.
+      const skipLedges=Math.abs(p.x-p.originX)<22 && p.y<p.originY+18
+      if(p.y>=oy && land?.(ox,oy,p.x,p.y,p.mass,skipLedges)){
         dust.splice(i,1)
         continue
       }
@@ -81,6 +96,6 @@ export function wind(){
       ctx.fill()
     }
   }
-  return {sweep,lift,paint}
+  return {sweep,lift,paint,get rightward(){return dx>0}}
 }
 export type Lift=ReturnType<typeof wind>['lift']

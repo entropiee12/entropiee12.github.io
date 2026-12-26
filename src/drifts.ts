@@ -1,3 +1,4 @@
+import { snowline } from './snowline'
 import type { Lift } from './wind'
 // Endpoints in the original 1672 x 940 tower image, ordered left to right.
 const edges=[
@@ -27,8 +28,12 @@ export function drifts(){
     })
     return {points,n,minY:0,maxY:0,cap:k<4?12:7}
   })
+  // The four roof segments meet. Draw one crest across their joints.
+  const contours=[banks.slice(0,4).flatMap(bank=>bank.points),...banks.slice(4).map(bank=>bank.points)]
+  let outline:Path2D|undefined
   let scale=1
   function project(el:HTMLElement,x:number,y:number){
+    outline=undefined
     const rect=el.getBoundingClientRect()
     const w=el.clientWidth,h=el.clientHeight
     const s=Math.max(w/16,h/9)
@@ -57,9 +62,11 @@ export function drifts(){
       if(y>level+(x-nx)*slope || ny<level)continue
       if(settling){
         if(p.height+size/scale>cap+5)continue
+        outline=undefined
         p.height+=size/scale
         return true
       }
+      outline=undefined
       for(let j=Math.max(0,i-3);j<=Math.min(n,i+3);j++){
         const point=points[j]
         point.height+=size*(1-Math.abs(j-i)/4)*Math.max(0,1-point.height/cap)
@@ -68,29 +75,31 @@ export function drifts(){
     }
     return false
   }
-  function brush(lift:Lift){
-    for(const {points,cap} of banks)for(let i=0;i<points.length;i++){
+  function brush(lift:Lift,rightward:boolean){
+    for(const {points,cap} of banks)for(let k=0;k<points.length;k++){
+      const i=rightward?points.length-1-k:k
       const p=points[i]
       const depth=p.height*scale
-      p.height-=lift(p.x,p.y-depth,depth,(offset,amount)=>{
+      const removed=lift(p.x,p.y-depth,depth,(offset,amount)=>{
         const target=points[i+offset]
         if(!target)return 0
         const accepted=Math.min(amount,Math.max(0,cap+5-target.height)*scale)
         target.height+=accepted/scale
         return accepted
       })/scale
+      if(removed){p.height-=removed;outline=undefined}
     }
   }
   function paint(ctx:CanvasRenderingContext2D){
-    ctx.globalAlpha=.88
-    for(const {points} of banks){
-      ctx.beginPath()
-      for(const p of points)ctx.lineTo(p.x,p.y-p.height*scale)
-      for(let i=points.length-1;i>=0;i--)ctx.lineTo(points[i].x,points[i].y)
-      ctx.closePath()
-      ctx.fillStyle='#f5dfc7'
-      ctx.fill()
+    if(!outline){
+      outline=new Path2D()
+      for(const points of contours){
+        snowline(outline,points.length,i=>points[i].height*scale,i=>points[i].x,i=>points[i].y)
+      }
     }
+    ctx.globalAlpha=.88
+    ctx.fillStyle='#f5dfc7'
+    ctx.fill(outline)
   }
   return {project,paint,land,brush}
 }

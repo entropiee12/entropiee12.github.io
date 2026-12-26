@@ -1,3 +1,4 @@
+import { snowline } from './snowline'
 import type { Lift } from './wind'
 
 // Each window owns its own snow layer, so the desktop's stacking order,
@@ -63,10 +64,11 @@ export function windowSnow(win:HTMLElement){
     }
     return false
   }
-  function brush(lift:Lift){
+  function brush(lift:Lift,rightward:boolean){
     if(win.hidden)return
     for(const {start,end,base,heights} of strips){
-      heights.forEach((h,i)=>{
+      for(let k=0;k<heights.length;k++){
+        const i=rightward?heights.length-1-k:k,h=heights[i]
         const removed=lift(x+start+(end-start)*i/Math.max(1,heights.length-1),y+base-h,h,(offset,amount)=>{
           const j=i+offset
           if(j<0 || j>=heights.length)return 0
@@ -75,7 +77,7 @@ export function windowSnow(win:HTMLElement){
           return accepted
         })
         if(removed){heights[i]-=removed;dirty=true}
-      })
+      }
     }
   }
   function paint(enabled:boolean){
@@ -89,13 +91,10 @@ export function windowSnow(win:HTMLElement){
       const fill=ctx.createLinearGradient(0,base-6,0,base)
       fill.addColorStop(0,'#fff9ee')
       fill.addColorStop(1,'#e0ceba')
-      ctx.beginPath()
-      ctx.moveTo(start,base)
-      heights.forEach((h,i)=>ctx.lineTo(start+i*step,base-h*Math.min(1,(i+1)/3,(heights.length-i)/3)))
-      ctx.lineTo(end,base)
-      ctx.closePath()
+      const outline=new Path2D()
+      snowline(outline,heights.length,i=>heights[i],i=>start+i*step,()=>base)
       ctx.fillStyle=fill
-      ctx.fill()
+      ctx.fill(outline)
     }
   }
   return {update,land,brush,paint}

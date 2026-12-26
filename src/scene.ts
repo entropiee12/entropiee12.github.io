@@ -1,3 +1,4 @@
+import { snowline } from './snowline'
 import { $ } from './dom'
 
 import { windowSnow } from './windowsnow'
@@ -11,6 +12,7 @@ export function scene(){
   let stamp=-1,pointer=-1,vx=0,vy=0
   let ready=false,lastCamera=0,slow=0,light=false
   let pending:PointerEvent|undefined
+  let ground:Path2D|undefined
   let floor=new Float32Array(0)
   const canvas=$<HTMLCanvasElement>('#flakes'), ctx=canvas.getContext('2d')!
   const world=$('#world'), weather=$('#weather')
@@ -23,6 +25,7 @@ export function scene(){
   const rand=Math.random
   const flakes=Array.from({length:560},()=>({u:rand(),v:rand(),z:rand()**2,dx:0,dy:0,active:false}))
   function resize(){
+    ground=undefined
     const previous=floor
     floor=Float32Array.from({length:Math.ceil(innerWidth/3)+2},(_,i)=>previous[Math.floor(i*previous.length/(Math.ceil(innerWidth/3)+2))]??0)
     banks.project(world,world.childElementCount?px:0,world.childElementCount?py:0)
@@ -40,18 +43,21 @@ export function scene(){
       const factor=Math.min(1000/Math.max(4,elapsed),1600/Math.max(1,Math.hypot(dx,dy)))
       vx=dx*factor;vy=dy*factor
       breeze.sweep(x,y,e.clientX,e.clientY,elapsed)
-      banks.brush(breeze.lift)
-      for(const surface of surfaces)surface.brush(breeze.lift)
+      banks.brush(breeze.lift,breeze.rightward)
+      for(const surface of surfaces)surface.brush(breeze.lift,breeze.rightward)
       if(Math.max(y,e.clientY)>innerHeight-90){
-        floor.forEach((height,i)=>{
-          floor[i]-=breeze.lift(i*3,innerHeight-height,height,(offset,amount)=>{
+        for(let k=0;k<floor.length;k++){
+          const i=breeze.rightward?floor.length-1-k:k
+          const height=floor[i]
+          const removed=breeze.lift(i*3,innerHeight-height,height,(offset,amount)=>{
             const j=i+offset
             if(j<0 || j>=floor.length-1)return 0
             const accepted=Math.min(amount,Math.max(0,32-floor[j]))
             floor[j]+=accepted
             return accepted
           })
-        })
+          if(removed){floor[i]-=removed;ground=undefined}
+        }
       }
     }
     stamp=e.timeStamp;pointer=e.pointerId
@@ -76,9 +82,9 @@ export function scene(){
       for(const surface of surfaces)surface.paint(false)
     }
   }
-  function settle(ox:number,oy:number,nx:number,ny:number,mass:number){
-    if(surfaces[0].land(nx,oy,ny,mass,true) || surfaces[1].land(nx,oy,ny,mass,true)
-      || banks.land(ox,oy,nx,ny,mass,true))return true
+  function settle(ox:number,oy:number,nx:number,ny:number,mass:number,skipLedges:boolean){
+    if(!skipLedges && (surfaces[0].land(nx,oy,ny,mass,true) || surfaces[1].land(nx,oy,ny,mass,true)
+      || banks.land(ox,oy,nx,ny,mass,true)))return true
     const j=Math.floor(nx/3)
     if(ny<innerHeight-floor[j])return false
     // Let returning snow slide down the sides of a mound.
@@ -86,6 +92,7 @@ export function scene(){
     for(let k=Math.max(0,j-3);k<=Math.min(floor.length-2,j+3);k++){
       if(floor[k]<floor[low])low=k
     }
+    ground=undefined
     floor[low]+=mass
     return true
   }
@@ -121,12 +128,12 @@ export function scene(){
     vx*=Math.exp(-dt*13);vy*=Math.exp(-dt*9)
     const speed=Math.min(1,Math.hypot(vx,vy)/1700)
     banks.paint(ctx)
-    ctx.beginPath()
-    ctx.moveTo(0,h)
-    floor.forEach((v,i)=>ctx.lineTo(i*3,h-v))
-    ctx.lineTo(w,h)
+    if(!ground){
+      ground=new Path2D()
+      snowline(ground,floor.length,i=>floor[i],i=>i*3,()=>h,false)
+    }
     ctx.fillStyle='#ffedd8'
-    ctx.fill()
+    ctx.fill(ground)
     ctx.fillStyle='#fff5de'
     const damping=Math.exp(-dt*3)
     const count=Math.min(560,100+w*h/2500)*(light?.55:1)
@@ -137,9 +144,9 @@ export function scene(){
       if(i<count)p.active=true
       if(!p.active)continue
       const ax=p.u*w-x,ay=p.v*h-y,d=Math.abs(ax)>52 || Math.abs(ay)>52?131:Math.sqrt(ax*ax+ay*ay)
-      const push=Math.max(0,1-d/(19+speed*33))*dt*(.5+z)
-      p.dx=(p.dx+(ax*(2+speed*5)+vx*.72)*push)*damping
-      p.dy=(p.dy+(ay*(2+speed*5)+vy*.72)*push)*damping
+      const push=Math.max(0,1-d/(19+speed*33))*Math.min(.55,dt*4)*(.5+z)
+      p.dx=(p.dx+(vx*.28-p.dx)*push)*damping
+      p.dy=(p.dy+(vy*.28-p.dy)*push)*damping
       const oldX=p.u*w,oldY=p.v*h
       p.u=(1+p.u+dt*(p.dx+10+z*19+Math.sin(t*.0007+i)*24)/w)%1
       p.v=(1+p.v+dt*(p.dy+16+z*76)/h)%1
@@ -152,6 +159,7 @@ export function scene(){
         continue
       }
       if(ny>=h-floor[j]-1 || ny<oldY-h/2){
+        ground=undefined
         for(let k=Math.max(0,j-5);k<=Math.min(floor.length-1,j+5);k++){
           floor[k]+=(1+z)*(1-Math.abs(k-j)/6)*Math.max(0,1-floor[k]/22)
         }
