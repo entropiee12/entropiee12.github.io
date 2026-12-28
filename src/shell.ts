@@ -4,14 +4,6 @@ import { $ } from './dom'
 import { show } from './desktop'
 import { tracks } from './tracks'
 
-// Static, back-facing silhouette in the terminal's current ink color.
-export const freedomMark=`<svg viewBox="0 0 128 92" aria-hidden="true" fill="currentColor">
-<path d="M56 31l1-5-4 1 1-5-4 2 2-6-3 1 3-6-3 1 5-7-2-1 8-2-1-3 8 2 6-2-2 3 7 2-3 2 5 4-3 1 3 7-4-3 1 7-3-2-1 5-3-2 1 6-7 4z"/>
-<path d="M54 28l10 3 10-4 4 4 9-3 11-5 2 1 13-7 4 7-11 9-3 1-3 3-16 8-2 12 2 5-2 4 4 13 4 8-13-2-4 3-12-2-9 4-13-3 5-12 2-10-2-5 2-11-2-6-13-6-3-4-4-1-13-9 4-7 13 6 3-1 10 6 9 2z"/>
-<path d="M14 18l-5-5-1-4-2 1 1 5-6-3 1 3 5 4-6-1 1 2 10 4zm99 1 5-5 2-5 2 1-2 6 7-3-1 3-5 4 6-1-1 2-10 4z"/>
-<path fill="var(--ink,#211b16)" d="M49 32q14 9 29-1-12 13-29 1m-8 4 10 6 1 13-4-11zm46 1-10 7-2 10 5-9zM48 73l17-7-12 7zm34 8-17-6 13 2z"/>
-</svg>`
-
 const guide=[
   ['Profile','fetch whoami about'],
   ['Music','music tracks play pause next prev'],
@@ -36,7 +28,7 @@ export function shell(win:HTMLElement){
   let cursor=0,draft=''
   let cwd=fs.home
   const prompt='<b>entropiee</b>@home <i>~</i> $ '
-  const info=()=>`<div class="profile">${freedomMark}<div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
+  const info=()=>`<div class="profile"><div><h1>Everett Kamulda</h1><div>Developer &amp; designer</div><div>Portland, OR</div></div></div>`
   log.innerHTML='<div>'+prompt+'fetch</div>'+info()+'<div class="hint">Type <b>help</b> for commands.</div>'
   const welcome=log.innerHTML
   win.addEventListener('windowclose',()=>{

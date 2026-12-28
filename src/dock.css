@@ -33,7 +33,7 @@ nav [data-toggle]{position:relative}
  nav[aria-label]>*:hover{background:linear-gradient(#ffeca6,#ffc65c)}
  nav[aria-label]>*:active{box-shadow:inset 2px 2px #716555,inset -2px -2px #fff9}
  nav[aria-label] #home{background:linear-gradient(145deg,#ffe494,#f8b838)}
- nav[aria-label] #home svg{width:45px;height:36px;margin-bottom:4px}
+ nav[aria-label] #home span:last-child{display:none}
  nav[aria-label] svg{width:42px;height:42px;filter:drop-shadow(1px 2px 1px #36220e42)}
  nav[aria-label] a svg,nav #weather svg{width:32px;height:32px;margin:4px}
  nav[aria-label] #weather:after{content:'Snow'}
@@ -44,7 +44,8 @@ nav [data-toggle]{position:relative}
  nav[aria-label]{left:auto;right:5px;top:6px;bottom:auto}
  nav[aria-label]>*{width:39px;padding:0;height:35px;flex:none}
  nav[aria-label] span{display:none}
- nav[aria-label] #home{font-size:0;gap:0}
+ nav[aria-label] #home{font:bold 11px Arial;gap:0}
+ nav[aria-label] #home span:last-child{display:inline}
  nav[aria-label] [data-toggle] svg{width:31px;height:31px}
  aside:not([hidden]){right:5px;left:auto;top:43px;bottom:auto;z-index:4}
 }

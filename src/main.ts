@@ -9,7 +9,7 @@ import { player } from './player'
 
 const icon = (paths: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`
 import { desktop } from './desktop'
-import { shell, freedomMark } from './shell'
+import { shell } from './shell'
 const snow = icon('<path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M3 11l4-2-1-4m12 14-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2"/>')
 const terminal = `<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#3b3026" stroke-width="1.5">
 <path fill="#897d6e" d="M7 10 12 5h32v29l-6 6H7z"/>
@@ -58,7 +58,7 @@ document.querySelector('#app')!.innerHTML = `
 <button id="nextSpace" aria-label="Next workspace">▶</button>
 <time></time></div>
 <div id="spaces" hidden></div>
-<nav aria-label="Desktop"><button id="home" aria-label="Desktop menu" aria-expanded="false">${freedomMark} entropiee</button>
+<nav aria-label="Desktop"><button id="home" aria-label="Desktop menu" aria-expanded="false"><span>entropiee</span><span>Menu</span></button>
 <button aria-label="Terminal" data-toggle="about">${terminal}<span>Terminal</span></button>
 <button aria-label="Music player" data-toggle="music">${music}<span>Music</span></button>
 <button aria-label="Notepad" data-toggle="notes">${noteIcon}<span>Notepad</span></button>
